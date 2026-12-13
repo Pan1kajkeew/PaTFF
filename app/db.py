@@ -1,12 +1,10 @@
-"""Async SQLAlchemy database bootstrap."""
+"""Async SQLAlchemy engine and Alembic migration bootstrap."""
+import asyncio
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
-
-
-class Base(DeclarativeBase):
-    pass
 
 
 def build_engine(database_url: str) -> AsyncEngine:
@@ -17,9 +15,15 @@ def build_engine(database_url: str) -> AsyncEngine:
     return create_async_engine(database_url, pool_pre_ping=True)
 
 
-async def initialize_database(engine: AsyncEngine) -> None:
-    # Import models before create_all so all declarative tables are registered.
-    from app import models  # noqa: F401
+def _migration_config(database_url: str) -> Config:
+    project_root = Path(__file__).resolve().parents[1]
+    config = Config(str(project_root / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+    return config
 
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+
+async def initialize_database(engine: AsyncEngine) -> None:
+    """Apply all committed Alembic migrations to the configured database."""
+    database_url = engine.url.render_as_string(hide_password=False)
+    config = _migration_config(database_url)
+    await asyncio.to_thread(command.upgrade, config, "head")
