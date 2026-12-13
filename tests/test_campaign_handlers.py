@@ -44,6 +44,7 @@ def make_bot(*members):
         get_chat_member=AsyncMock(side_effect=list(members)),
         send_message=AsyncMock(),
         create_chat_invite_link=AsyncMock(),
+        revoke_chat_invite_link=AsyncMock(return_value=SimpleNamespace(is_revoked=True)),
     )
 
 
@@ -283,10 +284,11 @@ async def test_admin_pause_and_archive_campaign_write_state_and_audit(campaign_e
             campaign_id = campaign.id
 
     message = make_message()
-    await campaign_pause_handler(message, make_command(str(campaign_id)), campaign_engine)
+    bot = make_bot()
+    await campaign_pause_handler(message, make_command(str(campaign_id)), bot, campaign_engine)
     assert "is paused" in message.answer.await_args.args[0]
 
-    await campaign_archive_handler(message, make_command(str(campaign_id)), campaign_engine)
+    await campaign_archive_handler(message, make_command(str(campaign_id)), bot, campaign_engine)
     assert "is archived" in message.answer.await_args.args[0]
 
     async with factory() as session:
@@ -303,6 +305,8 @@ async def test_admin_pause_and_archive_campaign_write_state_and_audit(campaign_e
     assert campaign is not None
     assert campaign.status == "archived"
     assert [event.action for event in audit_events] == [
-        "campaign.status.active.paused",
-        "campaign.status.paused.archived",
+        "campaign.status.active.pausing",
+        "campaign.status.pausing.paused",
+        "campaign.status.paused.archiving",
+        "campaign.status.archiving.archived",
     ]
