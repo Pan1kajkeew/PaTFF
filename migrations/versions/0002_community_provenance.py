@@ -40,6 +40,12 @@ def upgrade() -> None:
     op.execute(
         "UPDATE communities SET updated_at = created_at WHERE updated_at IS NULL"
     )
+    with op.batch_alter_table("communities") as batch_op:
+        batch_op.alter_column(
+            "updated_at",
+            existing_type=sa.DateTime(timezone=True),
+            nullable=False,
+        )
     op.create_index(
         "ix_communities_verification_status",
         "communities",
