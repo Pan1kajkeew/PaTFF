@@ -57,8 +57,9 @@ async def verify_campaign_destination(
 ) -> CampaignDestinationProof:
     """Verify actor and bot privileges at activation time using Telegram Bot API.
 
-    The bot must be creator or an administrator with can_invite_users enabled.
-    The human actor must be creator or administrator. No message or invite is sent.
+    The destination must be a group, supergroup or channel. The bot must be creator
+    or an administrator with can_invite_users enabled. The human actor must be
+    creator or administrator. No message or invite is sent.
     """
     if isinstance(target_chat_id, bool) or not isinstance(target_chat_id, int):
         raise CampaignDomainError("Target chat ID must be a numeric Telegram group/channel ID.")
@@ -73,6 +74,7 @@ async def verify_campaign_destination(
         raise CampaignDomainError("The bot identity is unavailable; target permissions cannot be checked.")
 
     try:
+        chat = await bot.get_chat(chat_id=target_chat_id)
         actor_member = await bot.get_chat_member(
             chat_id=target_chat_id,
             user_id=actor_telegram_id,
@@ -85,6 +87,11 @@ async def verify_campaign_destination(
         raise CampaignDomainError(
             "Telegram could not verify target-chat permissions. Check the chat ID and bot access."
         ) from exc
+
+    if getattr(chat, "type", None) not in {"group", "supergroup", "channel"}:
+        raise CampaignDomainError(
+            "Campaign destination must be a Telegram group, supergroup or channel."
+        )
 
     _require_chat_administrator(actor_member, subject="operator")
     _require_chat_administrator(bot_member, subject="bot")
