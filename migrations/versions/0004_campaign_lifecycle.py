@@ -1,4 +1,4 @@
-"""Add reviewed campaign lifecycle and destination verification metadata."""
+"""Add permission-verified campaign lifecycle metadata."""
 
 from collections.abc import Sequence
 
@@ -13,44 +13,22 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     bind = op.get_bind()
-    unsupported_statuses = bind.execute(
+    invalid_rows = bind.execute(
         sa.text(
             "SELECT COUNT(*) FROM campaigns "
-            "WHERE status NOT IN ('draft', 'reviewed', 'paused', 'archived')"
+            "WHERE target_chat_id >= 0 "
+            "OR status NOT IN ('draft', 'active', 'paused', 'archived') "
+            "OR status = 'active'"
         )
     ).scalar_one()
-    if unsupported_statuses:
+    if invalid_rows:
         raise RuntimeError(
-            "Cannot migrate campaigns: existing rows contain statuses outside "
-            "draft/reviewed/paused/archived. Review the existing campaign state "
-            "before retrying; no campaign rows have been modified."
+            "Cannot migrate campaigns: existing rows contain a non-group/channel "
+            "target, an unsupported status, or an active campaign without a "
+            "permission proof. Review the rows before retrying; no campaign rows "
+            "have been modified."
         )
 
-    op.add_column(
-        "campaigns",
-        sa.Column(
-            "purpose",
-            sa.String(length=40),
-            nullable=False,
-            server_default="campaign_updates",
-        ),
-    )
-    op.add_column(
-        "campaigns",
-        sa.Column("created_by_telegram_id", sa.BigInteger(), nullable=True),
-    )
-    op.add_column(
-        "campaigns",
-        sa.Column("destination_title", sa.String(length=255), nullable=True),
-    )
-    op.add_column(
-        "campaigns",
-        sa.Column("destination_type", sa.String(length=24), nullable=True),
-    )
-    op.add_column(
-        "campaigns",
-        sa.Column("destination_username", sa.String(length=64), nullable=True),
-    )
     op.add_column(
         "campaigns",
         sa.Column("destination_verified_at", sa.DateTime(timezone=True), nullable=True),
@@ -61,41 +39,35 @@ def upgrade() -> None:
     )
     op.add_column(
         "campaigns",
-        sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=True),
-    )
-    op.add_column(
-        "campaigns",
-        sa.Column("reviewed_by_telegram_id", sa.BigInteger(), nullable=True),
-    )
-    op.add_column(
-        "campaigns",
-        sa.Column("paused_at", sa.DateTime(timezone=True), nullable=True),
-    )
-    op.add_column(
-        "campaigns",
-        sa.Column("archived_at", sa.DateTime(timezone=True), nullable=True),
-    )
-    op.add_column(
-        "campaigns",
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
     )
-
     op.execute(
         "UPDATE campaigns SET updated_at = created_at WHERE updated_at IS NULL"
     )
+
     with op.batch_alter_table("campaigns") as batch_op:
         batch_op.create_check_constraint(
-            "ck_campaigns_nonzero_target_chat",
-            "target_chat_id <> 0",
+            "ck_campaigns_negative_target_chat",
+            "target_chat_id < 0",
         )
         batch_op.create_check_constraint(
-            "ck_campaigns_lifecycle_status",
-            "status IN ('draft', 'reviewed', 'paused', 'archived')",
+            "ck_campaigns_status",
+            "status IN ('draft', 'active', 'paused', 'archived')",
         )
         batch_op.create_check_constraint(
-            "ck_campaigns_supported_purpose",
-            "purpose = 'campaign_updates'",
+            "ck_campaigns_active_requires_destination_proof",
+            "status != 'active' OR (destination_verified_at IS NOT NULL "
+            "AND destination_verified_by_telegram_id IS NOT NULL "
+            "AND destination_verified_by_telegram_id > 0)",
         )
+        batch_op.create_check_constraint(
+            "ck_campaigns_destination_proof_pair",
+            "(destination_verified_at IS NULL AND destination_verified_by_telegram_id IS NULL) "
+            "OR (destination_verified_at IS NOT NULL "
+            "AND destination_verified_by_telegram_id IS NOT NULL "
+            "AND destination_verified_by_telegram_id > 0)",
+        )
+
     op.create_index(
         "ix_campaigns_status_created_at",
         "campaigns",
@@ -111,31 +83,22 @@ def downgrade() -> None:
     if campaign_count:
         raise RuntimeError(
             "Cannot downgrade campaign lifecycle while campaign records exist; "
-            "the migration adds review and destination-verification history. "
+            "the migration adds destination-permission proof and lifecycle metadata. "
             "Preserve those records and use a forward migration."
         )
 
     op.drop_index("ix_campaigns_status_created_at", table_name="campaigns")
     with op.batch_alter_table("campaigns") as batch_op:
         batch_op.drop_constraint(
-            "ck_campaigns_supported_purpose", type_="check"
+            "ck_campaigns_destination_proof_pair", type_="check"
         )
-        batch_op.drop_constraint("ck_campaigns_lifecycle_status", type_="check")
         batch_op.drop_constraint(
-            "ck_campaigns_nonzero_target_chat", type_="check"
+            "ck_campaigns_active_requires_destination_proof", type_="check"
         )
-        for column in (
-            "updated_at",
-            "archived_at",
-            "paused_at",
-            "reviewed_by_telegram_id",
-            "reviewed_at",
-            "destination_verified_by_telegram_id",
-            "destination_verified_at",
-            "destination_username",
-            "destination_type",
-            "destination_title",
-            "created_by_telegram_id",
-            "purpose",
-        ):
-            batch_op.drop_column(column)
+        batch_op.drop_constraint("ck_campaigns_status", type_="check")
+        batch_op.drop_constraint(
+            "ck_campaigns_negative_target_chat", type_="check"
+        )
+        batch_op.drop_column("updated_at")
+        batch_op.drop_column("destination_verified_by_telegram_id")
+        batch_op.drop_column("destination_verified_at")
