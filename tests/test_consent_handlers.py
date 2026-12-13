@@ -29,17 +29,21 @@ async def consent_engine(tmp_path):
         await engine.dispose()
 
 
-def make_message(user_id: int = 9101):
+def make_message(user_id: int = 9101, chat_type: str = "private"):
     return SimpleNamespace(
         from_user=SimpleNamespace(id=user_id),
+        chat=SimpleNamespace(type=chat_type),
         answer=AsyncMock(),
     )
 
 
-def make_callback(user_id: int = 9101):
+def make_callback(user_id: int = 9101, chat_type: str = "private"):
     return SimpleNamespace(
         from_user=SimpleNamespace(id=user_id),
-        message=SimpleNamespace(answer=AsyncMock()),
+        message=SimpleNamespace(
+            chat=SimpleNamespace(type=chat_type),
+            answer=AsyncMock(),
+        ),
         answer=AsyncMock(),
     )
 
@@ -56,6 +60,97 @@ async def test_consent_menu_shows_status_and_does_not_create_consent(consent_eng
     assert "Interest-based segmentation: not granted" in response
     assert len(keyboard.inline_keyboard) == 2
 
+    factory = async_sessionmaker(consent_engine)
+    async with factory() as session:
+        events = list((await session.scalars(select(ConsentEvent))).all())
+    assert events == []
+
+
+@pytest.mark.asyncio
+async def test_group_chat_cannot_view_consent_menu_or_status(consent_engine) -> None:
+    message = make_message(chat_type="group")
+
+    await consent_menu_handler(message, consent_engine)
+
+    assert "private chat" in message.answer.await_args.args[0]
+    assert "reply_markup" not in message.answer.await_args.kwargs
+    factory = async_sessionmaker(consent_engine)
+    async with factory() as session:
+        events = list((await session.scalars(select(ConsentEvent))).all())
+    assert events == []
+
+
+@pytest.mark.asyncio
+async def test_group_chat_cannot_view_notice_grant_or_revoke_consent(consent_engine) -> None:
+    factory = async_sessionmaker(consent_engine, expire_on_commit=False)
+    async with factory() as session:
+        async with session.begin():
+            await grant_consent(
+                session,
+                telegram_user_id=9151,
+                purpose="campaign_updates",
+                notice_version=CONSENT_NOTICE_VERSIONS["campaign_updates"],
+            )
+
+    callbacks = [
+        (
+            ConsentAction(
+                action="notice",
+                purpose="campaign_updates",
+                version=CONSENT_NOTICE_VERSIONS["campaign_updates"],
+            ),
+            consent_notice_handler,
+            (),
+        ),
+        (
+            ConsentAction(
+                action="grant",
+                purpose="campaign_updates",
+                version=CONSENT_NOTICE_VERSIONS["campaign_updates"],
+            ),
+            consent_grant_handler,
+            (consent_engine,),
+        ),
+        (
+            ConsentAction(
+                action="revoke",
+                purpose="campaign_updates",
+                version=CONSENT_NOTICE_VERSIONS["campaign_updates"],
+            ),
+            consent_revoke_handler,
+            (consent_engine,),
+        ),
+    ]
+
+    for data, handler, extra_args in callbacks:
+        callback = make_callback(user_id=9151, chat_type="group")
+        await handler(callback, data, *extra_args)
+        callback.answer.assert_awaited_once()
+        assert callback.answer.await_args.kwargs["show_alert"] is True
+        callback.message.answer.assert_not_awaited()
+
+    async with factory() as session:
+        current = await has_active_consent(
+            session,
+            telegram_user_id=9151,
+            purpose="campaign_updates",
+        )
+        events = list((await session.scalars(select(ConsentEvent))).all())
+    assert current is True
+    assert len(events) == 1
+
+
+@pytest.mark.asyncio
+async def test_consent_menu_requires_direct_user_account(consent_engine) -> None:
+    message = SimpleNamespace(
+        from_user=None,
+        chat=SimpleNamespace(type="private"),
+        answer=AsyncMock(),
+    )
+
+    await consent_menu_handler(message, consent_engine)
+
+    assert "Telegram user account is required" in message.answer.await_args.args[0]
     factory = async_sessionmaker(consent_engine)
     async with factory() as session:
         events = list((await session.scalars(select(ConsentEvent))).all())
