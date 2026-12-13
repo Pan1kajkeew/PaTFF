@@ -1,10 +1,11 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from alembic import command
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -138,7 +139,7 @@ async def test_destination_verification_rejects_bot_without_invite_permission() 
             ]
         ),
     )
-    with pytest.raises(CampaignDomainError, match="can invite users"):
+    with pytest.raises(CampaignDomainError, match="permission to invite users"):
         await verify_campaign_destination(
             bot,
             target_chat_id=-1001234567890,
@@ -299,7 +300,7 @@ async def test_campaign_lifecycle_downgrade_refuses_existing_campaigns(
 
     config = _migration_config(database_url)
     with pytest.raises(RuntimeError, match="Cannot downgrade campaign lifecycle"):
-        await __import__("asyncio").to_thread(
+        await asyncio.to_thread(
             command.downgrade,
             config,
             "0003_consent_event_ledger",
