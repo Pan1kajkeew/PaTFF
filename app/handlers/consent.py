@@ -34,6 +34,21 @@ class ConsentAction(CallbackData, prefix="consent"):
     version: str
 
 
+def _is_private_chat(message: object | None) -> bool:
+    chat = getattr(message, "chat", None)
+    return getattr(chat, "type", None) == "private"
+
+
+async def _deny_non_private_callback(callback: CallbackQuery) -> bool:
+    if _is_private_chat(callback.message):
+        return False
+    await callback.answer(
+        "For privacy, manage consent in a private chat with this bot.",
+        show_alert=True,
+    )
+    return True
+
+
 def _consent_keyboard(
     active_purposes: set[str],
 ) -> InlineKeyboardMarkup:
@@ -82,6 +97,11 @@ async def consent_menu_handler(
     message: Message,
     db_engine: AsyncEngine,
 ) -> None:
+    if not _is_private_chat(message):
+        await message.answer(
+            "For privacy, open a private chat with this bot and send /consent there."
+        )
+        return
     if message.from_user is None:
         await message.answer("A Telegram user account is required to manage consent.")
         return
@@ -121,6 +141,8 @@ async def consent_notice_handler(
     callback: CallbackQuery,
     callback_data: ConsentAction,
 ) -> None:
+    if await _deny_non_private_callback(callback):
+        return
     purpose = callback_data.purpose
     expected_version = CONSENT_NOTICE_VERSIONS.get(purpose)
     notice = CONSENT_NOTICE_TEXT.get(purpose)
@@ -166,6 +188,8 @@ async def consent_grant_handler(
     callback_data: ConsentAction,
     db_engine: AsyncEngine,
 ) -> None:
+    if await _deny_non_private_callback(callback):
+        return
     user = callback.from_user
     if user is None:
         await callback.answer("A Telegram user account is required.", show_alert=True)
@@ -212,6 +236,8 @@ async def consent_revoke_handler(
     callback_data: ConsentAction,
     db_engine: AsyncEngine,
 ) -> None:
+    if await _deny_non_private_callback(callback):
+        return
     user = callback.from_user
     if user is None:
         await callback.answer("A Telegram user account is required.", show_alert=True)
