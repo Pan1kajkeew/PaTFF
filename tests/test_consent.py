@@ -313,6 +313,48 @@ async def test_database_enforces_supported_consent_purpose_and_positive_user_id(
 
 
 @pytest.mark.asyncio
+async def test_consent_ledger_migration_refuses_invalid_legacy_rows_without_data_loss(
+    tmp_path,
+) -> None:
+    database_url = f"sqlite+aiosqlite:///{tmp_path / 'invalid_legacy_consent.db'}"
+    engine = build_engine(database_url)
+    config = _migration_config(database_url)
+    try:
+        await asyncio.to_thread(command.upgrade, config, "0002_community_provenance")
+        async with engine.begin() as connection:
+            await connection.execute(
+                text(
+                    "INSERT INTO consent_records "
+                    "(telegram_user_id, purpose, notice_version, consented_at, revoked_at) "
+                    "VALUES (0, 'unknown_purpose', 'legacy', "
+                    "'2026-01-01 10:00:00', NULL)"
+                )
+            )
+
+        with pytest.raises(RuntimeError, match="legacy consent row"):
+            await asyncio.to_thread(command.upgrade, config, "head")
+
+        async with engine.connect() as connection:
+            legacy_count = await connection.scalar(
+                text("SELECT count(*) FROM consent_records")
+            )
+            version = await connection.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
+            table_names = await connection.run_sync(
+                lambda sync_connection: set(
+                    __import__("sqlalchemy").inspect(sync_connection).get_table_names()
+                )
+            )
+
+        assert legacy_count == 1
+        assert version == "0002_community_provenance"
+        assert "consent_events" not in table_names
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_consent_ledger_downgrade_refuses_to_destroy_event_history(
     consent_engine,
     tmp_path,
