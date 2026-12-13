@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.filters.admin import AdminFilter
-from app.models import AuditLog, Community
+from app.models import AuditLog, Campaign, Community
 from app.services.campaigns import (
     CAMPAIGN_STATUSES,
     CampaignDomainError,
