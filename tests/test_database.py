@@ -119,6 +119,7 @@ async def test_community_provenance_migration_preserves_existing_catalog_rows(
         assert row["title"] == "Existing public community"
         assert row["public_url"] == "https://t.me/existingcommunity"
         assert row["verification_status"] == "pending"
+        assert row["updated_at"] == row["created_at"]
         assert row["source_reference"] is None
         assert row["verification_evidence_url"] is None
         assert row["updated_at"] == row["created_at"]
