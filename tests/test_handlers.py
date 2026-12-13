@@ -12,6 +12,7 @@ async def test_help_handler_lists_supported_commands() -> None:
     await help_handler(message)
     message.answer.assert_awaited_once()
     assert "/health" in message.answer.await_args.args[0]
+    assert "/consent" in message.answer.await_args.args[0]
 
 
 @pytest.mark.asyncio
