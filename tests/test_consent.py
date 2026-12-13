@@ -3,10 +3,10 @@
 import asyncio
 
 import pytest
+from alembic import command
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
-from alembic import command
 
 from app.db import _migration_config, build_engine, initialize_database
 from app.models import ConsentEvent
