@@ -18,4 +18,6 @@ async def admin_panel(message: Message) -> None:
 
 @router.message(Command("admin"))
 async def admin_denied(message: Message) -> None:
-    await message.answer("Access denied. This command is available to configured administrators only.")
+    await message.answer(
+        "Access denied. This command is available to configured administrators only."
+    )
