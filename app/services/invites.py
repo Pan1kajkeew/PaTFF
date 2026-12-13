@@ -127,8 +127,13 @@ async def create_campaign_invite_link(
     except CampaignDomainError as exc:
         raise InviteLinkDomainError(str(exc)) from exc
 
-    if proof.target_chat_id != target_chat_id or proof.actor_telegram_id != actor_telegram_id:
-        raise InviteLinkDomainError("Telegram permission proof does not match the requested campaign.")
+    if (
+        proof.target_chat_id != target_chat_id
+        or proof.actor_telegram_id != actor_telegram_id
+    ):
+        raise InviteLinkDomainError(
+            "Telegram permission proof does not match the requested campaign."
+        )
 
     try:
         telegram_link = await bot.create_chat_invite_link(
@@ -144,9 +149,13 @@ async def create_campaign_invite_link(
 
     invite_url = getattr(telegram_link, "invite_link", None)
     if not isinstance(invite_url, str) or not invite_url.startswith("https://t.me/"):
-        logger.error("Telegram returned an invalid invite-link response for campaign %s", campaign_id)
+        logger.error(
+            "Telegram returned an invalid invite-link response for campaign %s",
+            campaign_id,
+        )
         raise InviteLinkDomainError(
-            "Telegram returned an invalid invite-link response. Check the target chat's invite links."
+            "Telegram returned an invalid invite-link response. "
+            "Check the target chat's invite links."
         )
 
     actual_join_request_mode = getattr(
@@ -162,7 +171,8 @@ async def create_campaign_invite_link(
             )
         except TelegramAPIError:
             logger.exception(
-                "Could not revoke an invite link after Telegram returned unexpected join-request mode"
+                "Could not revoke an invite link after Telegram returned "
+                "unexpected join-request mode"
             )
         raise InviteLinkDomainError(
             "Telegram returned an invite link with an unexpected join-request mode."
