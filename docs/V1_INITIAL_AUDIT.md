@@ -1,12 +1,12 @@
 # V1 Engineering Audit — Core Infrastructure, Public Catalog and Consent
 
-**Audit date:** 2026-12-13  
+**Audit date:** 2026-12-14  
 **Repository:** Pan1kajkeew/PaTFF  
 **Branch:** feature/v1-core-infrastructure  
 **Pull request:** #1 — V1 core infrastructure (open, Draft)  
-**Latest verified implementation HEAD:** 72dfd89d28911c8146881d40ceb4fa63248c072d  
-**Verified CI:** push run 49150550447; pull-request run 49150446611  
-**Result:** PASS — Python 3.12 compile, Ruff, and **117 pytest tests** passed on that exact implementation HEAD.
+**Campaign lifecycle implementation HEAD:** bbfc151b5b83a0708aa30f639a5822c6aa31bb8c  
+**Verified CI on that exact code HEAD:** push run 49169506825; pull-request run 49169511244  
+**Result:** PASS — Python 3.12 compile, Ruff, and **143 pytest tests** passed. The Telegram smoke job was skipped; incoming updates and sustained polling are not verified.
 
 The consent ledger contract is also documented in docs/CONSENT_LEDGER.md. The latest README and consent documentation commit was verified by run 49150550447 on the exact branch HEAD.
 
@@ -17,6 +17,7 @@ The consent ledger contract is also documented in docs/CONSENT_LEDGER.md. The la
 - Async SQLAlchemy engine, SQLite pragmas and Alembic migrations
 - Community model, source provenance and verification metadata
 - Admin ID filter and dispatcher-level command routing
+- Campaign lifecycle service, destination-rights verification, admin commands and migration
 - Public community catalog service, canonical public URL validation, filters and pagination
 - Admin catalog commands and atomic audit logging
 - Append-only, purpose-specific consent event schema and migration
@@ -45,6 +46,10 @@ The consent ledger contract is also documented in docs/CONSENT_LEDGER.md. The la
 | Consent user workflow | /consent displays each purpose separately. A notice is shown before a separate I agree action. Withdrawal appends a revoke event. | Handler tests verify no event from menu/notice, grant only from explicit callback, revocation and idempotency. |
 | Consent privacy | Consent menu and all notice/grant/revoke callbacks are restricted to private chats. | Tests verify group chat cannot view consent status/notices or grant/revoke. |
 | User discoverability | /help includes /consent. /start does not implicitly grant consent. | Handler tests pass. |
+| Campaign lifecycle | Draft/active/paused/archived state machine; draft creation; listing; pause/archive; activation and resume require a fresh destination permission proof. | Service, migration, handler and dispatcher tests are included in the 143-test exact-HEAD CI pass. |
+| Campaign destination security | Negative group/channel target IDs; Telegram `get_chat` type check; operator and bot creator/admin checks; bot invite permission; UTC proof timestamp with a five-minute maximum age. | Failed checks leave campaign status and audit log unchanged; activation creates no message or invite link. |
+| Campaign audit and transaction boundary | Telegram permission checks run before the DB write transaction; the campaign is reloaded before transition; audit is written only on an actual status change. | Handler tests cover draft creation, activation success/failure, pause, archive and zero send/invite API calls. |
+| Campaign migration | Revision `0004_campaign_lifecycle` backfills `updated_at`, preserves eligible legacy drafts, blocks unsafe legacy rows and refuses destructive downgrade with campaign rows. | Migration tests verify preservation, fail-closed preflight and downgrade protection. |
 | CI coverage | Compile and Ruff checks include migrations/, not only app/ and tests/. | Exact-HEAD push and PR CI runs passed. |
 
 ## Current administrator command contract
@@ -54,6 +59,11 @@ The consent ledger contract is also documented in docs/CONSENT_LEDGER.md. The la
 - /community_list [pending|verified|rejected] [PAGE] — pages catalog records.
 - /community_verify ID verified|rejected PUBLIC_EVIDENCE_URL — records an evidence-backed decision.
 - /community_verify ID pending — reopens a record and clears prior decision evidence.
+- /campaign_create NAME | NEGATIVE_GROUP_OR_CHANNEL_ID — creates a draft; no Telegram outreach.
+- /campaigns [draft|active|paused|archived] [PAGE] — lists campaign metadata.
+- /campaign_activate ID — verifies destination permissions and changes state only.
+- /campaign_pause ID — pauses an active campaign.
+- /campaign_archive ID — archives a draft, active or paused campaign; archived is terminal.
 
 The catalog stores public community metadata only. It does not collect participants, personal profiles, phone numbers, member counts or inferred demographic attributes. Creating a catalog record does not contact the community or its users.
 
@@ -81,6 +91,16 @@ Alembic revision 0003_consent_event_ledger:
 
 The supported V1 consent purposes are campaign_updates and interest_segmentation. Adding a new purpose requires coordinated changes to the service, notice text/version, model/database constraints and tests.
 
+## Campaign lifecycle implementation (management scope)
+
+Campaign lifecycle commands are implemented, but message delivery is not. The state machine is `draft → active → paused → active` with archive transitions from draft/active/paused; archived is terminal. A campaign's active state is metadata only and never schedules or triggers a send.
+
+Activation and resumption require a fresh Bot API check: the destination must be a group/supergroup/channel; the acting administrator and bot must be creator/administrator; an administrator bot must have `can_invite_users`. The proof is recorded with operator ID and UTC timestamp and expires after five minutes. Telegram calls are performed before the DB write transaction; the campaign is reloaded and revalidated in the transaction. Only actual status changes create audit events.
+
+Migration `0004_campaign_lifecycle` enforces a negative target ID, supported states, paired proof fields and a proof requirement for active rows. It refuses to migrate legacy campaigns that cannot be safely proven (including prior active rows without proof), while preserving their original data for manual review. Downgrade is refused while campaign records exist.
+
+No campaign send path, invite-link creation flow, user-level audience selection, delivery outcome store, or user-level consent gate exists yet. The future delivery path must query the current append-only consent state for the exact purpose immediately before each individual operation. Destination administrator rights are not a substitute for user consent.
+
 ## Privacy and production boundaries
 
 No live Telegram /admin, /community_* or /consent incoming-update test has been completed. The separate earlier Telegram getMe smoke run 49146830993 confirmed token acceptance and numeric administrator configuration only; it did not test message routing or continuous polling. The current CI smoke job was skipped on the verified implementation commit because it did not carry the [telegram-smoke] marker.
@@ -102,12 +122,12 @@ The consent mechanism is implemented, but the campaign send path is not. Therefo
 - [x] Legacy consent migration with preflight and preservation
 - [x] User consent UI with separate grant and withdrawal
 - [x] Private-chat restriction for consent controls
-- [x] 117 tests, Ruff and compile verification on branch HEAD 989e7d8e...
+- [x] 143 tests, Ruff and compile verification on campaign implementation HEAD bbfc151b5b83a0708aa30f639a5822c6aa31bb8c
 - [x] Exact-HEAD CI verification of latest documentation commit
 - [ ] Live Telegram command/update test
 - [ ] Automated public-source discovery adapters with source-specific rate and terms controls
 - [ ] User-declared interest collection and preference editing
-- [ ] Campaign lifecycle and transition rules
+- [x] Campaign lifecycle and transition rules, with destination permission checks
 - [ ] Mandatory consent gate on every individual delivery/processing path
 - [ ] Invite-link lifecycle for operator-administered destinations only
 - [ ] Attribution limited to Telegram-observable join/request events
@@ -116,4 +136,4 @@ The consent mechanism is implemented, but the campaign send path is not. Therefo
 
 ## Audit conclusion
 
-The branch has passed CI for its infrastructure, metadata-only public community catalog, administrator workflows and a purpose-specific append-only consent ledger with private-chat grant/withdrawal controls. It is not yet a production-ready audience management service. Campaign lifecycle and delivery must remain disabled until a current-consent gate is implemented and operational privacy requirements are completed.
+The branch has passed CI for its infrastructure, metadata-only public community catalog, private-chat purpose-specific consent ledger, and admin campaign lifecycle with destination-permission checks. It is not yet a production-ready audience management service: delivery, invite-link management, current-consent enforcement at each delivery operation, attribution, aggregate analytics, retention and production operations remain outstanding. Campaign activation is a metadata state change only.
