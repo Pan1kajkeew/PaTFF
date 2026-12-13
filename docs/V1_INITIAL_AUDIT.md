@@ -4,11 +4,11 @@
 **Repository:** Pan1kajkeew/PaTFF  
 **Branch:** feature/v1-core-infrastructure  
 **Pull request:** #1 — V1 core infrastructure (open, Draft)  
-**Latest verified implementation HEAD:** 94d6736611ada6cf0eb8bec3f03da973a61a1a02  
-**Verified CI:** push run 49150218598  
+**Latest verified implementation HEAD:** 72dfd89d28911c8146881d40ceb4fa63248c072d  
+**Verified CI:** push run 49150550447; pull-request run 49150446611  
 **Result:** PASS — Python 3.12 compile, Ruff, and **117 pytest tests** passed on that exact implementation HEAD.
 
-The later commit that updates docs/ARCHITECTURE.md is documentation-only; a separate exact-HEAD CI run is required before this audit is treated as verified for the final branch HEAD.
+The consent ledger contract is also documented in docs/CONSENT_LEDGER.md. The latest README and consent documentation commit was verified by run 49150550447 on the exact branch HEAD.
 
 ## Scope reviewed
 
@@ -102,8 +102,8 @@ The consent mechanism is implemented, but the campaign send path is not. Therefo
 - [x] Legacy consent migration with preflight and preservation
 - [x] User consent UI with separate grant and withdrawal
 - [x] Private-chat restriction for consent controls
-- [x] 117 tests, Ruff and compile verification on implementation HEAD 9bf1386d...
-- [ ] Exact-HEAD CI verification of latest documentation commit
+- [x] 117 tests, Ruff and compile verification on implementation HEAD 72dfd89d...
+- [x] Exact-HEAD CI verification of latest documentation commit
 - [ ] Live Telegram command/update test
 - [ ] Automated public-source discovery adapters with source-specific rate and terms controls
 - [ ] User-declared interest collection and preference editing
