@@ -57,7 +57,7 @@ class Campaign(Base):
             name="ck_campaigns_negative_target_chat",
         ),
         CheckConstraint(
-            "status IN ('draft', 'active', 'paused', 'archived')",
+            "status IN ('draft', 'active', 'pausing', 'paused', 'archiving', 'archived')",
             name="ck_campaigns_status",
         ),
         CheckConstraint(
