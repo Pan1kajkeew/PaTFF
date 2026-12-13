@@ -9,6 +9,7 @@ from aiogram.enums import ParseMode
 from app.config import get_settings
 from app.db import build_engine, initialize_database
 from app.handlers.admin import router as admin_router
+from app.handlers.general import router as general_router
 from app.handlers.start import router as start_router
 
 
@@ -20,20 +21,23 @@ async def main() -> None:
     )
 
     engine = build_engine(settings.database_url)
-    await initialize_database(engine)
-
-    bot = Bot(
-        token=settings.bot_token,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
-    )
-    dispatcher = Dispatcher()
-    dispatcher.include_router(start_router)
-    dispatcher.include_router(admin_router)
+    bot: Bot | None = None
 
     try:
-        await dispatcher.start_polling(bot)
+        await initialize_database(engine)
+        bot = Bot(
+            token=settings.bot_token,
+            default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+        )
+        dispatcher = Dispatcher()
+        dispatcher.include_router(start_router)
+        dispatcher.include_router(admin_router)
+        dispatcher.include_router(general_router)
+
+        await dispatcher.start_polling(bot, db_engine=engine)
     finally:
-        await bot.session.close()
+        if bot is not None:
+            await bot.session.close()
         await engine.dispose()
 
 
