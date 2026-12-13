@@ -28,6 +28,7 @@ CATALOG_STATUSES = frozenset({"pending", "verified", "rejected"})
 async def admin_panel(message: Message) -> None:
     await message.answer(
         "Admin access confirmed.\n"
+        "V1 infrastructure is active; discovery and campaign controls are not enabled yet.\n"
         "Available catalog commands:\n"
         "/community_add — add public community metadata\n"
         "/community_list — browse catalog records\n"
@@ -43,7 +44,9 @@ async def admin_denied(message: Message) -> None:
     )
 
 
-def _parse_community_add_args(raw: str | None) -> tuple[str, str, str, str | None, str | None, str | None]:
+def _parse_community_add_args(
+    raw: str | None,
+) -> tuple[str, str, str, str | None, str | None, str | None]:
     if not raw:
         raise CommunityCatalogError(
             "Use: /community_add type | public_url | title | category | language | description"
@@ -253,7 +256,7 @@ async def community_verify_handler(
     )
 
 
-@router.message(Command("community_add", "community_list", "community_verify"))
+@router.message(Command(commands={"community_add", "community_list", "community_verify"}))
 async def catalog_admin_denied(message: Message) -> None:
     await message.answer(
         "Access denied. Community catalog commands are available to configured administrators only."
