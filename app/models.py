@@ -57,14 +57,16 @@ class Campaign(Base):
             name="ck_campaigns_negative_target_chat",
         ),
         CheckConstraint(
-            "status IN ('draft', 'active', 'paused', 'archived')",
-            name="ck_campaigns_status",
+            "status IN ('draft', 'reviewed', 'paused', 'archived')",
+            name="ck_campaigns_lifecycle_status",
         ),
         CheckConstraint(
-            "status != 'active' OR (destination_verified_at IS NOT NULL "
-            "AND destination_verified_by_telegram_id IS NOT NULL "
-            "AND destination_verified_by_telegram_id > 0)",
-            name="ck_campaigns_active_requires_destination_proof",
+            "purpose = 'campaign_updates'",
+            name="ck_campaigns_supported_purpose",
+        ),
+        CheckConstraint(
+            "destination_type IS NULL OR destination_type IN ('group', 'supergroup', 'channel')",
+            name="ck_campaigns_destination_type",
         ),
         CheckConstraint(
             "(destination_verified_at IS NULL AND destination_verified_by_telegram_id IS NULL) "
@@ -73,19 +75,45 @@ class Campaign(Base):
             "AND destination_verified_by_telegram_id > 0)",
             name="ck_campaigns_destination_proof_pair",
         ),
+        CheckConstraint(
+            "(reviewed_at IS NULL AND reviewed_by_telegram_id IS NULL) "
+            "OR (reviewed_at IS NOT NULL AND reviewed_by_telegram_id IS NOT NULL "
+            "AND reviewed_by_telegram_id > 0)",
+            name="ck_campaigns_review_proof_pair",
+        ),
+        CheckConstraint(
+            "status != 'reviewed' OR (destination_verified_at IS NOT NULL "
+            "AND destination_verified_by_telegram_id IS NOT NULL "
+            "AND reviewed_at IS NOT NULL AND reviewed_by_telegram_id IS NOT NULL)",
+            name="ck_campaigns_reviewed_requires_proof",
+        ),
+        CheckConstraint(
+            "created_by_telegram_id IS NULL OR created_by_telegram_id > 0",
+            name="ck_campaigns_positive_creator",
+        ),
         Index("ix_campaigns_status_created_at", "status", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     target_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    purpose: Mapped[str] = mapped_column(
+        String(40), nullable=False, default="campaign_updates",
+        server_default="campaign_updates"
+    )
+    created_by_telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    destination_title: Mapped[str | None] = mapped_column(String(255))
+    destination_type: Mapped[str | None] = mapped_column(String(24))
+    destination_username: Mapped[str | None] = mapped_column(String(64))
+    destination_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    destination_verified_by_telegram_id: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(
         String(24), nullable=False, default="draft", server_default="draft"
     )
-    destination_verified_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True)
-    )
-    destination_verified_by_telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by_telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
