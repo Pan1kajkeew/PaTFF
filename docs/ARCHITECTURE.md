@@ -14,7 +14,7 @@
 - **Bot interface (aiogram):** commands, admin UX, campaign controls.
 - **Application services:** discovery catalog, segmentation, campaigns and reporting.
 - **Telegram adapters:** Bot API for owned destination groups; optional MTProto adapter only for permitted account-level workflows.
-- **Persistence:** SQLAlchemy async; SQLite for local V1, PostgreSQL for production scale.
+- **Persistence:** SQLAlchemy async; SQLite for local V1, PostgreSQL for production scale. Alembic owns schema versioning; application startup applies committed migrations.
 - **Background jobs:** deferred until there is a measured need; no unsolicited messaging scheduler.
 - **Observability:** structured logs, audit events, health checks and CI.
 
