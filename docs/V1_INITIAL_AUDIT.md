@@ -2,9 +2,9 @@
 
 **Repository:** `Pan1kajkeew/PaTFF`  
 **Branch:** `feature/v1-core-infrastructure`  
-**Audit baseline:** `d7065e2e9dcd378f8a98e6e44e3f85f66432ed2d`  
-**Follow-up fix:** `7458d8cb7df318060be9c5194b537f1c969a135b`  
-**Status:** Initial source review completed; runtime and Telegram-secret smoke verification remain pending.
+**Initial audit baseline:** `d7065e2e9dcd378f8a98e6e44e3f85f66432ed2d`  
+**Latest reviewed commit at this update:** `0c744ec72911f0d4ed9a88a53ede0dd12430c956`  
+**Status:** Source-level fixes implemented; final CI and live Telegram secret verification remain pending.
 
 ## Scope reviewed
 
@@ -12,55 +12,57 @@
 - Pydantic settings and admin ID parsing
 - Async SQLAlchemy engine/bootstrap
 - ORM models
-- Admin and start handlers
-- Existing unit tests
+- Admin, start and general command handlers
+- Unit tests
 - GitHub Actions CI and Telegram smoke workflow
-- Dependency metadata and secret exclusions
+- Dependency metadata, Alembic migration environment and secret exclusions
 
-## Confirmed findings
+## Confirmed findings and remediation
 
-| Area | Finding | Impact | Required action |
-|---|---|---|---|
-| Async SQLAlchemy dependency | CI test collection failed because `greenlet` was not installed. | Database tests could not import SQLAlchemy asyncio. | Changed dependency to `sqlalchemy[asyncio]>=2.0,<3` in commit `7458d8c`. CI rerun required. |
-| Database lifecycle | Startup uses `Base.metadata.create_all()`. | No versioned schema history or controlled upgrade/downgrade path. | Introduce Alembic before treating schema changes as production migrations. |
-| Settings validation | `parse_admin_ids` converts values with `int()`, but malformed values are only rejected when the property is accessed. | Configuration errors may surface later during request handling. | Move parsing/validation into settings construction and add invalid-input tests. |
-| Command coverage | Only `/start` and `/admin` handlers exist. | `/help`, `/health`, and unknown-command UX are not implemented. | Add explicit handlers and dispatcher tests. |
-| Models | Initial entities exist, but status values and several domain invariants are free-form or not constrained. | Invalid state transitions and inconsistent records are possible. | Add domain constraints, indexes and service-layer validation with migrations. |
-| Consent history | A unique constraint exists for user and purpose, while consent and revocation timestamps are stored on one row. | Re-consent history can overwrite or complicate historical evidence if implemented naively. | Define append-only consent event/history semantics before implementing workflows. |
-| Community metadata | Current model has a basic URL/title/type/source and created timestamp. | Verification state, update timestamp and source evidence are not represented. | Extend catalog schema with validation and provenance. |
-| Telegram integration | Smoke workflow calls `getMe`, but has not yet been run against the newly configured repository secrets. | Actual token validity and secret availability are unconfirmed. | Run manual workflow after it is available from the default branch. |
+| Area | Finding | Remediation / current status |
+|---|---|---|
+| Async SQLAlchemy dependency | Baseline CI failed during test collection because `greenlet` was missing. | Changed to `sqlalchemy[asyncio]>=2.0,<3`. CI run `49146372276` passed on commit `7458d8c`. |
+| Admin ID validation | Malformed IDs could be accepted during settings construction and fail only when accessed later. | Added Pydantic field validation, strict comma-separated positive integer parsing, and invalid-input tests. |
+| Database migrations | Initial bootstrap used `Base.metadata.create_all()`, with no versioned schema history. | Added Alembic configuration, async migration environment, initial schema migration `0001_initial`, and startup migration execution. New migration test verifies schema and revision. Latest CI verification pending. |
+| Startup cleanup | Database initialization occurred before the cleanup `try/finally`, potentially leaving the engine undisposed on startup failure. | Moved initialization inside the cleanup boundary and made Bot session cleanup conditional. |
+| Command coverage | Initial implementation exposed only `/start` and `/admin`. | Added `/help`, database-backed `/health`, and unknown-command handling. Added handler tests. |
+| Model invariants | Initial models contain limited state validation and no explicit domain transition services. | Recorded as next-stage domain work; do not treat campaign/consent lifecycle as production-ready. |
+| Consent history | A unique constraint exists for user and purpose, with consent and revocation timestamps on one row. | Append-only consent event/history semantics remain a design requirement before implementing consent workflows. |
+| Community metadata | Current model has basic URL/title/type/source and creation timestamp only. | Verification state, provenance evidence, and update timestamps remain future catalog work. |
+| Telegram integration | Smoke workflow calls `getMe`, but has not yet been executed against repository secrets. | Actual token validity and secret availability remain unconfirmed. |
 
 ## CI evidence
 
-At baseline commit `d7065e2e9dcd378f8a98e6e44e3f85f66432ed2d`, run `49145355375` failed during pytest collection:
-
-- compileall: passed;
-- Ruff: passed;
-- pytest: failed before executing tests;
-- root cause: missing `greenlet` required by SQLAlchemy asyncio.
-
-The dependency correction was committed as `7458d8cb7df318060be9c5194b537f1c969a135b`. The follow-up CI run must be checked before declaring this issue closed.
+- Baseline `d7065e2`, run `49145355375`: compile and Ruff passed; pytest collection failed because SQLAlchemy asyncio could not import `greenlet`.
+- Dependency correction `7458d8c`, run `49146372276`: CI completed successfully.
+- Later configuration-validation test commit `611e307`, run `49146501459`: Ruff failed on one 102-character line in `app/config.py`. The line was wrapped in commit `4235efc`.
+- Current source includes Alembic migrations and additional command handlers. The CI run for the latest reviewed branch head must pass before these additions are accepted.
 
 ## Security and privacy review
 
 - `.gitignore` excludes `.env`, local database files and Telegram session files.
 - Workflow YAML references GitHub Secrets rather than embedding credentials.
 - No member-list scraping or unsolicited messaging is part of the current implementation.
-- The exposed historical bot token must remain revoked; only a newly rotated token may be used.
-- Repository secret values are not readable through the GitHub API and must not be copied into source files or logs.
+- The previously exposed bot token must remain revoked; only a newly rotated token may be used.
+- GitHub repository secret values are not readable through the GitHub API and must not be copied into source files or logs.
 
 ## Current acceptance status
 
 - [x] Initial repository and source review
 - [x] Confirmed root cause of initial CI test-collection failure
-- [x] Committed SQLAlchemy asyncio dependency correction
-- [ ] Follow-up CI run passes on exact HEAD
-- [ ] Admin configuration validation hardened and tested
-- [ ] Alembic migrations implemented and tested
+- [x] SQLAlchemy asyncio dependency correction
+- [x] Admin ID validation moved to settings construction
+- [x] Alembic configuration and initial migration added
+- [x] Database startup applies Alembic migrations
+- [x] Startup cleanup boundary corrected
+- [x] Help, health and unknown-command handlers added
+- [x] Tests added for configuration, migration bootstrap and command handlers
+- [ ] Latest CI run passes on exact HEAD
+- [ ] Alembic downgrade/upgrade behavior verified
 - [ ] Telegram secret smoke test successfully executed
-- [ ] Command and dispatcher behavior tested
-- [ ] Community, campaign and consent services implemented
+- [ ] Admin command tested end-to-end through Telegram
+- [ ] Community catalog, campaign and consent services implemented
 
 ## Audit conclusion
 
-The repository is an early V1 foundation, not a production-ready audience management system. The highest-priority work is to establish deterministic configuration validation, reliable schema migrations, verified Telegram connectivity, and tested command authorization before expanding business functionality.
+The repository has progressed beyond the initial skeleton, but it is still an early V1 foundation rather than a production-ready audience management system. The next acceptance gate is a fully successful CI run on the latest exact branch HEAD, followed by a manual Telegram `getMe` smoke test and end-to-end admin authorization verification. Domain services must be built only after migration and authorization behavior is stable.
