@@ -11,6 +11,7 @@ requires-python = ">=3.12"
 dependencies = [
   "aiogram>=3.13,<4",
   "aiosqlite>=0.20,<1",
+  "alembic>=1.13,<2",
   "pydantic-settings>=2.5,<3",
   "python-dotenv>=1,<2",
   "sqlalchemy[asyncio]>=2.0,<3",
