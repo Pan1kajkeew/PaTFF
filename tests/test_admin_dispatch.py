@@ -73,6 +73,36 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             User(id=456, is_bot=False, first_name="Non-admin"),
             "/community_verify 1 verified https://directory.example/proof",
         ),
+        build_update(
+            7,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/campaign_create Spring | -1001234567890",
+        ),
+        build_update(
+            8,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/campaigns",
+        ),
+        build_update(
+            9,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/campaign_activate 1",
+        ),
+        build_update(
+            10,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/campaign_pause 1",
+        ),
+        build_update(
+            11,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/campaign_archive 1",
+        ),
     ]
 
     try:
@@ -85,11 +115,18 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
         (
             123,
             "Admin access confirmed.\n"
-            "V1 infrastructure is active; discovery and campaign controls are not enabled yet.\n"
+            "V1 infrastructure is active; campaign management is metadata-only "
+            "and does not send messages.\n"
             "Available catalog commands:\n"
             "/community_add — add public community metadata\n"
             "/community_list — browse catalog records\n"
             "/community_verify — review a catalog record\n"
+            "Campaign commands:\n"
+            "/campaign_create — create a draft for an operator-administered group/channel\n"
+            "/campaigns — list campaign records\n"
+            "/campaign_activate — verify permissions and mark a campaign active\n"
+            "/campaign_pause and /campaign_archive — stop further campaign operations\n"
+            "Activation does not send messages or create invite links.\n"
             "No member lists or unsolicited messaging are collected or sent.",
         ),
         (
@@ -114,5 +151,25 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             456,
             "Access denied. Community catalog commands are available to "
             "configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign management is available to configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign management is available to configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign management is available to configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign management is available to configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign management is available to configured administrators only.",
         ),
     ]
