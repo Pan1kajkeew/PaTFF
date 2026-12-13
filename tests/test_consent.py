@@ -273,3 +273,71 @@ async def test_consent_ledger_migration_backfills_and_preserves_legacy_records(
         assert legacy_count == 2
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_database_enforces_supported_consent_purpose_and_positive_user_id(
+    consent_engine,
+) -> None:
+    invalid_rows = [
+        {
+            "telegram_user_id": 7007,
+            "purpose": "unknown_purpose",
+            "event_type": "granted",
+            "notice_version": "1.0",
+            "source": "test",
+            "occurred_at": "2026-12-13 12:00:00",
+        },
+        {
+            "telegram_user_id": 0,
+            "purpose": "campaign_updates",
+            "event_type": "granted",
+            "notice_version": "1.0",
+            "source": "test",
+            "occurred_at": "2026-12-13 12:00:00",
+        },
+    ]
+    for row in invalid_rows:
+        with pytest.raises(DBAPIError):
+            async with consent_engine.begin() as connection:
+                await connection.execute(
+                    text(
+                        "INSERT INTO consent_events "
+                        "(telegram_user_id, purpose, event_type, notice_version, source, occurred_at) "
+                        "VALUES (:telegram_user_id, :purpose, :event_type, "
+                        ":notice_version, :source, :occurred_at)"
+                    ),
+                    row,
+                )
+
+
+@pytest.mark.asyncio
+async def test_consent_ledger_downgrade_refuses_to_destroy_event_history(
+    consent_engine,
+    tmp_path,
+) -> None:
+    database_url = f"sqlite+aiosqlite:///{tmp_path / 'consent.db'}"
+    factory = async_sessionmaker(consent_engine, expire_on_commit=False)
+    async with factory() as session:
+        async with session.begin():
+            await grant_consent(
+                session,
+                telegram_user_id=8008,
+                purpose="campaign_updates",
+                notice_version="1.0",
+            )
+
+    config = _migration_config(database_url)
+    with pytest.raises(RuntimeError, match="Cannot safely downgrade"):
+        await asyncio.to_thread(
+            command.downgrade,
+            config,
+            "0002_community_provenance",
+        )
+
+    async with consent_engine.connect() as connection:
+        count = await connection.scalar(text("SELECT count(*) FROM consent_events"))
+        revision = await connection.scalar(text("SELECT version_num FROM alembic_version"))
+
+    assert count == 1
+    assert revision == "0003_consent_event_ledger"
