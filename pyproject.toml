@@ -12,6 +12,7 @@ dependencies = [
   "aiogram>=3.13,<4",
   "aiosqlite>=0.20,<1",
   "pydantic-settings>=2.5,<3",
+  "python-dotenv>=1,<2",
   "sqlalchemy>=2.0,<3",
 ]
 
