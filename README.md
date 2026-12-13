@@ -13,9 +13,9 @@ Telegram Audience Manager is a consent-first toolkit for discovering public Tele
 
 ## Current milestone
 
-**V1 — Core Infrastructure (in progress)**
+**V1 — Core Infrastructure and Public Catalog Foundation (in progress)**
 
-The repository contains the initial aiogram bot, admin access filter, async SQLAlchemy database bootstrap, configuration, tests and CI.
+The repository contains the aiogram bot, numeric-ID administrator authorization, async SQLAlchemy/Alembic database bootstrap, and a public-community catalog service with canonical URL validation, provenance, verification states, pagination and filters. The catalog is metadata-only: it does not collect member lists or grant permission to message community users. Admin-facing catalog commands, consent workflows and campaign operations are still under development.
 
 ## Configure the bot locally
 
