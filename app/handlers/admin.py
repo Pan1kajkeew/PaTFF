@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.filters.admin import AdminFilter
-from app.models import AuditLog, Campaign, Community
+from app.models import AuditLog, Community
 from app.services.campaigns import (
     CAMPAIGN_STATUSES,
     CampaignDomainError,
@@ -67,7 +67,7 @@ async def admin_panel(message: Message) -> None:
         "/invite_create — create an expiring join-request link for an active campaign\n"
         "/invite_list — list links for a campaign\n"
         "/invite_revoke — revoke one link\n"
-        "Links are created only for destinations you administer and are not sent to users by the bot.\n"
+        "Links are created only for destinations you administer. The bot does not send them to users.\n"
         "No member lists or unsolicited messaging are collected or sent."
     )
 
