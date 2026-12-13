@@ -52,6 +52,10 @@ def _create_append_only_guards() -> None:
             FOR EACH ROW EXECUTE FUNCTION prevent_consent_event_mutation();
             """
         )
+    else:
+        raise RuntimeError(
+            f"Append-only consent ledger is not supported on database dialect: {dialect}"
+        )
 
 
 def upgrade() -> None:
@@ -67,6 +71,14 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "event_type IN ('granted', 'revoked')",
             name="ck_consent_events_event_type",
+        ),
+        sa.CheckConstraint(
+            "telegram_user_id > 0",
+            name="ck_consent_events_positive_user_id",
+        ),
+        sa.CheckConstraint(
+            "purpose IN ('campaign_updates', 'interest_segmentation')",
+            name="ck_consent_events_supported_purpose",
         ),
     )
     op.create_index(
@@ -105,7 +117,17 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    dialect = op.get_bind().dialect.name
+    bind = op.get_bind()
+    event_count = bind.execute(
+        sa.text("SELECT COUNT(*) FROM consent_events")
+    ).scalar_one()
+    if event_count:
+        raise RuntimeError(
+            "Cannot safely downgrade the consent event ledger while events exist; "
+            "preserve the append-only history and use a forward migration."
+        )
+
+    dialect = bind.dialect.name
     if dialect == "sqlite":
         op.execute("DROP TRIGGER IF EXISTS trg_consent_events_no_delete")
         op.execute("DROP TRIGGER IF EXISTS trg_consent_events_no_update")
