@@ -53,7 +53,7 @@ async def test_campaign_lifecycle_migration_preserves_existing_draft_rows(
         assert row["destination_verified_at"] is None
         assert row["destination_verified_by_telegram_id"] is None
         assert row["updated_at"] == row["created_at"]
-        assert revision == "0004_campaign_lifecycle"
+        assert revision == "0005_invite_link_controls"
     finally:
         await engine.dispose()
 
