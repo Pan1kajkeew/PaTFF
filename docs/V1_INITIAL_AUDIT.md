@@ -1,21 +1,27 @@
-# V1 Engineering Audit — Core Infrastructure, Public Catalog and Admin Workflow
+# V1 Engineering Audit — Core Infrastructure, Public Catalog and Consent
 
+**Audit date:** 2026-12-13  
 **Repository:** Pan1kajkeew/PaTFF  
 **Branch:** feature/v1-core-infrastructure  
-**Pull request:** #1 — V1 core infrastructure  
-**Latest verified implementation HEAD:** c57a2dc077d7d1bee61bdf1b9db6e21b34ddcd08  
-**Verified CI run:** 49149312194  
-**Result:** PASS — Python 3.12 compileall, Ruff and 99 pytest tests passed on the exact implementation HEAD.
+**Pull request:** #1 — V1 core infrastructure (open, Draft)  
+**Latest verified implementation HEAD:** 9bf1386d3bc8ad2f2da77ff5875ed5bec69f9651  
+**Verified CI:** push run 49150139480; pull-request run 49150142835  
+**Result:** PASS — Python 3.12 compile, Ruff, and **117 pytest tests** passed on that exact implementation HEAD.
+
+The later commit that updates docs/ARCHITECTURE.md is documentation-only; a separate exact-HEAD CI run is required before this audit is treated as verified for the final branch HEAD.
 
 ## Scope reviewed
 
 - Application startup, aiogram router registration and lifecycle cleanup
-- Pydantic settings and numeric administrator ID validation
+- Pydantic settings and strict numeric administrator ID validation
 - Async SQLAlchemy engine, SQLite pragmas and Alembic migrations
-- Community model, provenance and verification schema
+- Community model, source provenance and verification metadata
 - Admin ID filter and dispatcher-level command routing
-- Public community catalog service, canonical URL validation, filters and pagination
+- Public community catalog service, canonical public URL validation, filters and pagination
 - Admin catalog commands and atomic audit logging
+- Append-only, purpose-specific consent event schema and migration
+- Consent grant/revocation service and private-chat user workflow
+- Consent handler privacy restrictions and handler/domain tests
 - GitHub Actions compile, lint and pytest workflow
 
 ## Implemented and verified
@@ -23,64 +29,91 @@
 | Area | Implementation | Evidence / result |
 |---|---|---|
 | Async SQLAlchemy | Declared the asyncio extra so the required greenlet dependency is installed. | CI passed after the dependency correction. |
-| Admin configuration | Positive numeric Telegram IDs are parsed strictly at Settings construction; malformed entries fail closed. | Configuration and filter tests pass. Empty allowlist denies everyone. |
-| Admin authorization | /admin and catalog commands check the sender's numeric Telegram ID; missing sender and non-admin users are denied. | Dispatcher tests cover admin, non-admin, sender-less updates and denied catalog commands. This is not a live Telegram test. |
-| Database lifecycle | Async engine, startup Alembic upgrade and finally cleanup for Bot session/engine. | Database and handler tests pass. |
+| Admin configuration | Positive numeric Telegram IDs are parsed strictly at Settings construction; malformed entries fail closed. | Configuration tests pass; an empty allowlist denies everyone. |
+| Admin authorization | /admin and catalog commands check the sender's numeric Telegram ID; missing sender and non-admin users are denied. | Dispatcher tests cover admin, non-admin, sender-less updates and denied catalog commands. Not a live Telegram test. |
+| Application lifecycle | Async engine, startup Alembic upgrade, router registration, Bot session closure and engine disposal. | Compile, handler and database tests pass. |
 | SQLite reliability | Foreign keys enabled, 5-second busy timeout, FULL synchronous mode and WAL for file-backed databases. | Database tests verify foreign-key activation and migrations. |
-| Migration history | Added Alembic initial schema and a second migration for community provenance and verification metadata. | Tests cover repeat upgrade, downgrade/re-upgrade, schema revision and old-record preservation. |
-| Community catalog | Stores public title/URL/type, language/category/description and source provenance. URLs normalize to canonical HTTPS t.me links. | Catalog tests cover valid aliases, malformed/private links, duplicate URLs and invalid domain values. |
-| Verification lifecycle | New records start as pending; verified/rejected decisions require public evidence. Reopening a decision moves to pending and clears prior evidence/timestamp. | Transition and evidence-validation tests pass. |
-| Catalog query | Stable pagination and filters by verification status, with service support for type/category/language. | Domain tests cover query filters and pagination. Admin list exposes status filters and pages. |
-| Admin workflow | /community_add, /community_list [status] [page], /community_verify ID STATUS [PUBLIC_EVIDENCE_URL]. | Handler tests cover create/list/verify paths, HTML escaping, private invite rejection and failed verification. |
-| Audit trail | Successful community creation and verification changes are stored with actor ID, action and target record ID in the same DB transaction. | Tests verify successful events and that invalid transitions do not write audit events. |
-| Telegram output safety | Dynamic HTML is escaped and catalog list output is capped below Telegram's message limit. | Handler tests cover HTML escaping and long output. |
-| CI coverage | Compile and Ruff checks include migrations/, not only app/ and tests/. | Latest exact-HEAD CI run completed successfully. |
+| Community provenance | Migration adds source reference, verification evidence/status and required updated_at, backfilled from created_at. | Tests preserve existing catalog rows and verify migration upgrade/downgrade/re-upgrade. |
+| Community catalog | Stores public title/URL/type, language/category/description and source provenance. URLs normalize to canonical HTTPS t.me links. | Tests cover accepted aliases, malformed/private links, duplicate URLs and invalid domain values. |
+| Verification lifecycle | New records start pending; verified/rejected decisions require public evidence. Reopening to pending clears prior evidence/timestamp. | Transition and evidence-validation tests pass. |
+| Catalog query | Stable pagination and filters by verification status, type, category and language. | Domain tests cover query filters and pagination. Admin list exposes status filters and pages. |
+| Admin catalog workflow | /community_add, /community_list [status] [page], /community_verify ID STATUS [PUBLIC_EVIDENCE_URL]. | Handler and dispatcher tests cover create/list/verify paths, HTML escaping, private invite rejection and denial to non-admins. |
+| Catalog audit trail | Successful create/verification changes write actor, action and target record ID in the same transaction. | Tests verify successful events and that invalid transitions do not write audit events. |
+| Consent ledger | consent_events is append-only with explicit granted/revoked events, purpose, notice version, source and timestamp. | Service tests cover grant, revoke, regrant, idempotency, purpose isolation and transaction rollback. |
+| Legacy consent migration | Existing consent_records are preserved and copied to grant/revoke history. Preflight rejects invalid legacy IDs or purposes before migration proceeds. | Migration tests verify backfill, preservation, and failure without modifying legacy data. |
+| Ledger immutability | DB constraints restrict event type, user ID and supported purposes; triggers reject UPDATE/DELETE. Downgrade refuses to drop non-empty consent history. | Direct DB mutation and downgrade-protection tests pass. |
+| Consent user workflow | /consent displays each purpose separately. A notice is shown before a separate I agree action. Withdrawal appends a revoke event. | Handler tests verify no event from menu/notice, grant only from explicit callback, revocation and idempotency. |
+| Consent privacy | Consent menu and all notice/grant/revoke callbacks are restricted to private chats. | Tests verify group chat cannot view consent status/notices or grant/revoke. |
+| User discoverability | /help includes /consent. /start does not implicitly grant consent. | Handler tests pass. |
+| CI coverage | Compile and Ruff checks include migrations/, not only app/ and tests/. | Exact-HEAD push and PR CI runs passed. |
 
-## Current admin command contract
+## Current administrator command contract
 
-- /admin — reports enabled administrator functions.
-- /community_add TYPE | PUBLIC_URL | TITLE | CATEGORY | LANGUAGE | DESCRIPTION — manually creates a public metadata record in pending.
-- /community_list [pending|verified|rejected] [PAGE] — lists catalog records with status filter and pagination.
+- /admin — shows enabled administrator functions.
+- /community_add TYPE | PUBLIC_URL | TITLE | CATEGORY | LANGUAGE | DESCRIPTION — manually creates public metadata in pending.
+- /community_list [pending|verified|rejected] [PAGE] — pages catalog records.
 - /community_verify ID verified|rejected PUBLIC_EVIDENCE_URL — records an evidence-backed decision.
-- /community_verify ID pending — reopens a record for review and clears the previous decision evidence.
+- /community_verify ID pending — reopens a record and clears prior decision evidence.
 
-A record can only be verified or rejected with a public evidence URL. The service validates provenance/evidence URLs as public HTTP(S) hosts and rejects localhost, private IP ranges and internal hostnames. The list output is escaped and capped to avoid Telegram HTML injection and oversized messages.
+The catalog stores public community metadata only. It does not collect participants, personal profiles, phone numbers, member counts or inferred demographic attributes. Creating a catalog record does not contact the community or its users.
 
-## Privacy and business-rule boundaries
+## Current user consent contract
 
-The catalog stores public community metadata only. It does not expose or store third-party member lists, personal profiles, phone numbers, member counts, inferred demographics or hidden audience attributes. Private invite hashes and private chat/message paths are not accepted as public catalog URLs. Creating a catalog record does not contact the community or its users.
+- /consent — opens the user's consent settings in a private chat.
+- The user must open the notice for a specific purpose.
+- The event is created only after the separate I agree callback.
+- Campaign updates and interest segmentation are independent purposes.
+- Repeating the same active grant does not create duplicate history.
+- Withdrawal appends a revoke event and makes the purpose inactive.
+- Viewing /start, /help, the menu or notice does not grant consent.
 
-Current catalog creation is manual/admin-driven. Automated source discovery is not yet implemented. A catalog record is not a consent record: public community discovery does not grant permission to message, invite or segment individual Telegram users. Campaign targeting remains opt-in and must be backed by purpose-specific consent.
+The latest event per user/purpose defines current state. Future campaign delivery must query that state immediately before processing or sending; a campaign record by itself is never permission to contact an individual.
 
-## CI evidence
+## Data migration and integrity notes
 
-Latest verified implementation HEAD: c57a2dc077d7d1bee61bdf1b9db6e21b34ddcd08.
+Alembic revision 0003_consent_event_ledger:
+- validates legacy rows for a positive numeric Telegram ID and a supported purpose before creating the new ledger;
+- aborts on invalid legacy rows without changing the existing consent_records table;
+- copies a historical grant and optional revocation into the new append-only event table;
+- leaves the legacy table intact as migration evidence;
+- uses database triggers to reject UPDATE/DELETE;
+- refuses downgrade while any consent events exist, because deleting that history would violate the product's audit requirements.
 
-- Run 49149312194: overall success.
-- Python 3.12 compile step: success.
-- Ruff lint step, including migrations: success.
-- Pytest: **99 passed in 1.72s**.
-- Optional Telegram smoke job: skipped for this commit because it did not carry the [telegram-smoke] marker.
+The supported V1 consent purposes are campaign_updates and interest_segmentation. Adding a new purpose requires coordinated changes to the service, notice text/version, model/database constraints and tests.
 
-A separate Telegram Bot API smoke test previously passed on implementation SHA e3d73949d6b16e1bd208b67168459415ef5ee04b, run 49146830993. It confirmed the configured token was accepted by getMe and the admin ID setting had valid numeric syntax. It did not exercise a live /admin update or prove continuous polling.
+## Privacy and production boundaries
+
+No live Telegram /admin, /community_* or /consent incoming-update test has been completed. The separate earlier Telegram getMe smoke run 49146830993 confirmed token acceptance and numeric administrator configuration only; it did not test message routing or continuous polling. The current CI smoke job was skipped on the verified implementation commit because it did not carry the [telegram-smoke] marker.
+
+The consent mechanism is implemented, but the campaign send path is not. Therefore:
+- no campaign delivery is enabled by this stage;
+- no code should interpret public community membership as individual consent;
+- no campaign may send until its purpose is mapped to a current active consent check;
+- revocation must be enforced by that future send path, not just displayed in the UI;
+- the operator identity, complete privacy notice, recipients, retention/deletion period and contact route still need product-owner decisions before campaign launch.
 
 ## Remaining acceptance work
 
-- [x] Exact-HEAD compile, lint and pytest verification
-- [x] Admin ID allowlist and deny-by-default behavior
-- [x] Dispatcher-level authorization routing tests
-- [x] Community provenance and verification migration
-- [x] Migration regression test preserving existing catalog records
-- [x] Public catalog service and domain validation
-- [x] Admin commands for create/list/verify
-- [x] Atomic audit logging for catalog create/verify changes
-- [ ] Live Telegram /admin and catalog command test with a real incoming update
+- [x] Core configuration and strict admin allowlist
+- [x] Async DB lifecycle and Alembic baseline
+- [x] Public catalog metadata, provenance and evidence-backed verification
+- [x] Admin-only catalog create/list/verify commands and audit logging
+- [x] Append-only purpose-specific consent ledger
+- [x] Legacy consent migration with preflight and preservation
+- [x] User consent UI with separate grant and withdrawal
+- [x] Private-chat restriction for consent controls
+- [x] 117 tests, Ruff and compile verification on implementation HEAD 9bf1386d...
+- [ ] Exact-HEAD CI verification of latest documentation commit
+- [ ] Live Telegram command/update test
 - [ ] Automated public-source discovery adapters with source-specific rate and terms controls
-- [ ] Append-only, purpose-specific consent events and withdrawal enforcement
+- [ ] User-declared interest collection and preference editing
 - [ ] Campaign lifecycle and transition rules
-- [ ] Invite-link lifecycle and attribution within Telegram's documented event limits
-- [ ] Aggregate analytics, retention policy, backup/restore and production monitoring
+- [ ] Mandatory consent gate on every individual delivery/processing path
+- [ ] Invite-link lifecycle for operator-administered destinations only
+- [ ] Attribution limited to Telegram-observable join/request events
+- [ ] Aggregate analytics, retention automation, backup/restore and production monitoring
+- [ ] Final operator identity, privacy notice and retention/contact details before campaign launch
 
 ## Audit conclusion
 
-The branch now contains a verified infrastructure base, a metadata-only community catalog and admin-driven create/list/verify operations with atomic audit events. It is not yet a production-ready audience management system: source discovery automation, the consent ledger, campaign controls, invite attribution and operational hardening remain outstanding. Consent and withdrawal enforcement must be implemented before any workflow can address individual audience members.
+The branch has passed CI for its infrastructure, metadata-only public community catalog, administrator workflows and a purpose-specific append-only consent ledger with private-chat grant/withdrawal controls. It is not yet a production-ready audience management service. Campaign lifecycle and delivery must remain disabled until a current-consent gate is implemented and operational privacy requirements are completed.
