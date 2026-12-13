@@ -27,6 +27,10 @@ from app.services.communities import (
     list_communities,
     set_community_verification,
 )
+from app.services.invites import (
+    InviteLinkDomainError,
+    revoke_open_campaign_invite_links,
+)
 
 router = Router(name="admin")
 logger = logging.getLogger(__name__)
@@ -514,50 +518,117 @@ async def campaign_activate_handler(
         return
 
     await message.answer(
-        f"Campaign #{campaign.id} is active after a fresh Telegram permission check.\n"
-        "This updates campaign state only. It does not send messages or create invite links."
+        f"Campaign #{campaign.id} is active after a fresh Telegram permission check.\n"async def _stop_campaign_and_revoke_invites(
+    *,
+    campaign_id: int,
+    actor_telegram_id: int,
+    final_status: str,
+    bot: Bot,
+    session_factory: async_sessionmaker,
+) -> tuple[Campaign, int]:
+    """Gate invite creation, revoke open links, then finalize pause/archive."""
+    if final_status not in {"paused", "archived"}:
+        raise CampaignDomainError("Unsupported campaign stop target.")
+
+    staging_status = "pausing" if final_status == "paused" else "archiving"
+
+    async with session_factory() as session:
+        async with session.begin():
+            campaign = await get_campaign(session, campaign_id=campaign_id)
+            if campaign is None:
+                raise CampaignDomainError("Campaign not found.")
+            if campaign.status == final_status:
+                return campaign, 0
+
+            previous_status = campaign.status
+            if previous_status != staging_status:
+                await transition_campaign(
+                    session,
+                    campaign,
+                    new_status=staging_status,
+                )
+                session.add(
+                    AuditLog(
+                        actor_telegram_id=actor_telegram_id,
+                        action=f"campaign.status.{previous_status}.{staging_status}",
+                        object_type="campaign",
+                        object_id=str(campaign.id),
+                    )
+                )
+
+    revoked_count = await revoke_open_campaign_invite_links(
+        bot,
+        session_factory,
+        campaign_id=campaign_id,
+        actor_telegram_id=actor_telegram_id,
     )
+
+    async with session_factory() as session:
+        async with session.begin():
+            campaign = await get_campaign(session, campaign_id=campaign_id)
+            if campaign is None:
+                raise CampaignDomainError("Campaign not found.")
+            if campaign.status == final_status:
+                return campaign, revoked_count
+            if campaign.status != staging_status:
+                raise CampaignDomainError(
+                    "Campaign state changed during invite-link cleanup. "
+                    "Review the current campaign status before retrying."
+                )
+
+            await transition_campaign(
+                session,
+                campaign,
+                new_status=final_status,
+            )
+            session.add(
+                AuditLog(
+                    actor_telegram_id=actor_telegram_id,
+                    action=f"campaign.status.{staging_status}.{final_status}",
+                    object_type="campaign",
+                    object_id=str(campaign.id),
+                )
+            )
+            return campaign, revoked_count
 
 
 @router.message(Command("campaign_pause"), AdminFilter())
 async def campaign_pause_handler(
     message: Message,
     command: CommandObject,
+    bot: Bot,
     db_engine: AsyncEngine,
 ) -> None:
     try:
         campaign_id = _parse_campaign_id(command.args)
+        if message.from_user is None:
+            raise CampaignDomainError("A Telegram administrator account is required.")
+
         session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
-        async with session_factory() as session:
-            async with session.begin():
-                campaign = await get_campaign(session, campaign_id=campaign_id)
-                if campaign is None:
-                    raise CampaignDomainError("Campaign not found.")
-                previous_status = campaign.status
-                await transition_campaign(
-                    session,
-                    campaign,
-                    new_status="paused",
-                )
-                if campaign.status != previous_status:
-                    session.add(
-                        AuditLog(
-                            actor_telegram_id=message.from_user.id if message.from_user else None,
-                            action=f"campaign.status.{previous_status}.paused",
-                            object_type="campaign",
-                            object_id=str(campaign.id),
-                        )
-                    )
-    except CampaignDomainError as exc:
-        await message.answer(f"Campaign not paused: {escape(str(exc))}")
+        campaign, revoked_count = await _stop_campaign_and_revoke_invites(
+            campaign_id=campaign_id,
+            actor_telegram_id=message.from_user.id,
+            final_status="paused",
+            bot=bot,
+            session_factory=session_factory,
+        )
+    except (CampaignDomainError, InviteLinkDomainError) as exc:
+        await message.answer(
+            f"Campaign pause is not complete: {escape(str(exc))}. "
+            "The campaign remains blocked from creating new invite links."
+        )
         return
     except SQLAlchemyError:
-        logger.exception("Could not pause campaign")
-        await message.answer("Campaign state was not changed; pause could not be saved.")
+        logger.exception("Could not complete campaign pause")
+        await message.answer(
+            "Campaign pause is incomplete. New invite links remain blocked; "
+            "retry the pause after checking Telegram and database access."
+        )
         return
 
     await message.answer(
-        f"Campaign #{campaign.id} is paused. No messages or invite links were created."
+        f"Campaign #{campaign.id} is paused. "
+        f"Revoked active invite links: {revoked_count}."
     )
 
 
@@ -565,40 +636,43 @@ async def campaign_pause_handler(
 async def campaign_archive_handler(
     message: Message,
     command: CommandObject,
+    bot: Bot,
     db_engine: AsyncEngine,
 ) -> None:
     try:
         campaign_id = _parse_campaign_id(command.args)
+        if message.from_user is None:
+            raise CampaignDomainError("A Telegram administrator account is required.")
+
         session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
-        async with session_factory() as session:
-            async with session.begin():
-                campaign = await get_campaign(session, campaign_id=campaign_id)
-                if campaign is None:
-                    raise CampaignDomainError("Campaign not found.")
-                previous_status = campaign.status
-                await transition_campaign(
-                    session,
-                    campaign,
-                    new_status="archived",
-                )
-                if campaign.status != previous_status:
-                    session.add(
-                        AuditLog(
-                            actor_telegram_id=message.from_user.id if message.from_user else None,
-                            action=f"campaign.status.{previous_status}.archived",
-                            object_type="campaign",
-                            object_id=str(campaign.id),
-                        )
-                    )
-    except CampaignDomainError as exc:
-        await message.answer(f"Campaign not archived: {escape(str(exc))}")
+        campaign, revoked_count = await _stop_campaign_and_revoke_invites(
+            campaign_id=campaign_id,
+            actor_telegram_id=message.from_user.id,
+            final_status="archived",
+            bot=bot,
+            session_factory=session_factory,
+        )
+    except (CampaignDomainError, InviteLinkDomainError) as exc:
+        await message.answer(
+            f"Campaign archive is not complete: {escape(str(exc))}. "
+            "The campaign remains blocked from creating new invite links."
+        )
         return
     except SQLAlchemyError:
-        logger.exception("Could not archive campaign")
-        await message.answer("Campaign state was not changed; archive could not be saved.")
+        logger.exception("Could not complete campaign archive")
+        await message.answer(
+            "Campaign archive is incomplete. New invite links remain blocked; "
+            "retry the archive after checking Telegram and database access."
+        )
         return
 
     await message.answer(
+        f"Campaign #{campaign.id} is archived and cannot be reactivated. "
+        f"Revoked active invite links: {revoked_count}."
+    )
+
+
+wait message.answer(
         f"Campaign #{campaign.id} is archived and cannot be reactivated."
     )
 
