@@ -28,7 +28,6 @@ from app.services.communities import (
     set_community_verification,
 )
 
-
 router = Router(name="admin")
 logger = logging.getLogger(__name__)
 CATALOG_PAGE_SIZE = 10
