@@ -40,6 +40,7 @@ def make_command(args: str | None):
 def make_bot(*members):
     return SimpleNamespace(
         id=500,
+        get_chat=AsyncMock(return_value=SimpleNamespace(type="supergroup")),
         get_chat_member=AsyncMock(side_effect=list(members)),
         send_message=AsyncMock(),
         create_chat_invite_link=AsyncMock(),
