@@ -1,6 +1,7 @@
 """Domain services for the privacy-first public community catalog."""
 
 from datetime import UTC, datetime
+import ipaddress
 import re
 from urllib.parse import urlsplit
 
@@ -14,6 +15,7 @@ ALLOWED_COMMUNITY_TYPES = frozenset({"channel", "group", "supergroup"})
 VERIFICATION_STATUSES = frozenset({"pending", "verified", "rejected"})
 ALLOWED_TELEGRAM_HOSTS = frozenset({"t.me", "telegram.me"})
 USERNAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{4,31}$")
+LOCAL_HOST_SUFFIXES = (".localhost", ".local", ".internal", ".lan")
 
 
 class CommunityCatalogError(ValueError):
@@ -53,11 +55,16 @@ def normalize_public_community_url(value: str) -> str:
     if parsed.query or parsed.fragment:
         raise CommunityCatalogError("Community URLs must not contain query strings or fragments.")
 
-    segments = [segment for segment in parsed.path.split("/") if segment]
-    if len(segments) == 2 and segments[0].lower() == "s":
-        username = segments[1]
-    elif len(segments) == 1:
-        username = segments[0]
+    raw_segments = parsed.path[1:].split("/") if parsed.path.startswith("/") else []
+    if raw_segments and raw_segments[-1] == "":
+        raw_segments.pop()
+    if not raw_segments or any(not segment for segment in raw_segments):
+        raise CommunityCatalogError("The URL must identify one public channel or group.")
+
+    if len(raw_segments) == 2 and raw_segments[0].lower() == "s":
+        username = raw_segments[1]
+    elif len(raw_segments) == 1:
+        username = raw_segments[0]
     else:
         raise CommunityCatalogError("The URL must identify one public channel or group.")
 
@@ -72,16 +79,20 @@ def normalize_public_community_url(value: str) -> str:
 def _normalize_reference_url(value: str | None, field_name: str) -> str | None:
     if value is None:
         return None
+    if not isinstance(value, str):
+        raise CommunityCatalogError(f"{field_name} must contain a valid public HTTP(S) URL.")
 
     candidate = value.strip()
     if not candidate or len(candidate) > 512:
-        raise CommunityCatalogError(f"{field_name} must contain a valid HTTP(S) URL.")
+        raise CommunityCatalogError(f"{field_name} must contain a valid public HTTP(S) URL.")
     try:
         parsed = urlsplit(candidate)
         host = parsed.hostname
         port = parsed.port
     except ValueError as exc:
-        raise CommunityCatalogError(f"{field_name} must contain a valid HTTP(S) URL.") from exc
+        raise CommunityCatalogError(
+            f"{field_name} must contain a valid public HTTP(S) URL."
+        ) from exc
 
     if (
         parsed.scheme.lower() not in {"http", "https"}
@@ -91,13 +102,34 @@ def _normalize_reference_url(value: str | None, field_name: str) -> str | None:
         or port is not None
         or parsed.fragment
     ):
-        raise CommunityCatalogError(f"{field_name} must contain a valid HTTP(S) URL.")
+        raise CommunityCatalogError(f"{field_name} must contain a valid public HTTP(S) URL.")
+
+    normalized_host = host.lower().rstrip(".")
+    try:
+        address = ipaddress.ip_address(normalized_host)
+    except ValueError:
+        if (
+            normalized_host == "localhost"
+            or normalized_host.endswith(LOCAL_HOST_SUFFIXES)
+            or any(character.isspace() for character in normalized_host)
+        ):
+            raise CommunityCatalogError(
+                f"{field_name} must contain a publicly reachable host."
+            ) from None
+    else:
+        if not address.is_global:
+            raise CommunityCatalogError(
+                f"{field_name} must contain a publicly reachable host."
+            )
+
     return candidate
 
 
 def _optional_text(value: str | None, field_name: str, max_length: int) -> str | None:
     if value is None:
         return None
+    if not isinstance(value, str):
+        raise CommunityCatalogError(f"{field_name} must be text.")
     normalized = value.strip()
     if not normalized:
         return None
@@ -184,25 +216,33 @@ async def list_communities(
     offset: int = 0,
 ) -> list[Community]:
     """Return a deterministic page of public catalog records."""
-    if not 1 <= limit <= 100:
-        raise CommunityCatalogError("Limit must be between 1 and 100.")
-    if offset < 0:
-        raise CommunityCatalogError("Offset cannot be negative.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise CommunityCatalogError("Limit must be an integer between 1 and 100.")
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise CommunityCatalogError("Offset must be a non-negative integer.")
 
     statement = select(Community)
     if community_type is not None:
+        if not isinstance(community_type, str):
+            raise CommunityCatalogError("Unsupported community type filter.")
         normalized_type = community_type.strip().lower()
         if normalized_type not in ALLOWED_COMMUNITY_TYPES:
             raise CommunityCatalogError("Unsupported community type filter.")
         statement = statement.where(Community.community_type == normalized_type)
     if verification_status is not None:
+        if not isinstance(verification_status, str):
+            raise CommunityCatalogError("Unsupported verification status filter.")
         normalized_status = verification_status.strip().lower()
         if normalized_status not in VERIFICATION_STATUSES:
             raise CommunityCatalogError("Unsupported verification status filter.")
         statement = statement.where(Community.verification_status == normalized_status)
     if category is not None:
+        if not isinstance(category, str):
+            raise CommunityCatalogError("Category filter must be text.")
         statement = statement.where(Community.category == category.strip())
     if language is not None:
+        if not isinstance(language, str):
+            raise CommunityCatalogError("Language filter must be text.")
         statement = statement.where(Community.language == language.strip())
 
     statement = (
