@@ -4,7 +4,9 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
@@ -12,11 +14,29 @@ class Base(DeclarativeBase):
 
 
 def build_engine(database_url: str) -> AsyncEngine:
-    if database_url.startswith("sqlite"):
+    is_sqlite = database_url.startswith("sqlite")
+    if is_sqlite:
         database_path = database_url.split("///", maxsplit=1)[-1]
         if database_path and database_path != ":memory:":
             Path(database_path).parent.mkdir(parents=True, exist_ok=True)
-    return create_async_engine(database_url, pool_pre_ping=True)
+
+    engine = create_async_engine(database_url, pool_pre_ping=True)
+
+    if is_sqlite:
+
+        @event.listens_for(engine.sync_engine, "connect")
+        def configure_sqlite(dbapi_connection, _connection_record) -> None:
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.execute("PRAGMA busy_timeout=5000")
+                cursor.execute("PRAGMA synchronous=FULL")
+                if database_path != ":memory:":
+                    cursor.execute("PRAGMA journal_mode=WAL")
+            finally:
+                cursor.close()
+
+    return engine
 
 
 def _migration_config(database_url: str) -> Config:
