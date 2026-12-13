@@ -36,6 +36,18 @@ The service provides deterministic pagination and filters by community type, ver
 
 Public community metadata from permitted discovery sources is normalized into a community catalog. Aggregate metrics and community classifications feed reports. Audience segments are based on declared interests and explicit consent. Campaign links are created for groups administered by the bot; join requests and membership updates are attributed to campaigns where Telegram exposes the relevant event.
 
+## Admin catalog workflow
+
+The existing admin router exposes:
+- /community_add TYPE | PUBLIC_URL | TITLE | CATEGORY | LANGUAGE | DESCRIPTION
+- /community_list [pending|verified|rejected] [PAGE]
+- /community_verify ID verified|rejected PUBLIC_EVIDENCE_URL
+- /community_verify ID pending
+
+Catalog creation is manual and administrator-only. New records start pending. Verification or rejection requires a public evidence URL; reopening a record to pending clears prior evidence. Successful creation and verification changes write an AuditLog event in the same database transaction. Invalid input or failed transitions must not create an audit event or partially change the catalog.
+
+The command output escapes dynamic HTML and caps list responses below Telegram's message limit. These commands do not message community owners or members, create invite links, scrape participants or infer user characteristics.
+
 ## V1 boundary
 
-The current branch provides configuration, bot startup, database migrations, basic command handling, admin ID filtering, and the initial community catalog domain service. Catalog handlers/UI, campaign lifecycle, consent workflows, invite-link lifecycle and analytics remain separate acceptance stages. No campaign may target a user without applicable recorded consent.
+The current branch provides configuration, bot startup, database migrations, admin ID filtering, a public-only community catalog service and administrator commands to add/list/review catalog records. Automated source discovery, purpose-specific append-only consent events, campaign lifecycle, invite-link lifecycle and analytics remain separate acceptance stages. No campaign may target or message an individual without applicable recorded consent.
