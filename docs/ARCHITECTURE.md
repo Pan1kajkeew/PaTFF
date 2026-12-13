@@ -1,22 +1,23 @@
-# Architecture — initial V1
+# Architecture — V1
 
-## Principles
+## Business and privacy invariants
 
-1. Consent-first audience acquisition.
-2. Only use documented Telegram capabilities and permitted public community metadata.
-3. No third-party member-list harvesting or personal-data enrichment.
-4. Keep Bot API responsibilities separate from optional MTProto account operations.
-5. Make campaign attribution auditable and based on Telegram invite-link join events.
-6. Keep secrets and Telegram session material out of source control.
+1. Audience acquisition is consent-first and purpose-specific.
+2. The catalog contains public community metadata only.
+3. No third-party member-list harvesting, phone extraction, demographic inference or hidden profiling.
+4. No unsolicited messages, hidden additions or attempts to bypass Telegram restrictions.
+5. Telegram operations are limited to documented Bot API capabilities for destinations administered by the operator.
+6. Secrets and Telegram session material are never committed to source control.
+7. Current consent must be checked at the point of any future processing or delivery, not only when a campaign is created.
 
 ## Components
 
-- **Bot interface (aiogram):** commands, admin UX, campaign controls.
-- **Application services:** public community catalog, voluntary segmentation, consent, campaigns and reporting.
-- **Telegram adapters:** Bot API for owned destination groups; optional MTProto adapter only for explicitly permitted account-level workflows.
-- **Persistence:** SQLAlchemy async; SQLite for local V1, PostgreSQL for production scale. Alembic owns schema versioning; application startup applies committed migrations.
+- **Bot interface (aiogram):** general commands, user consent controls and administrator catalog commands.
+- **Application services:** public community catalog, purpose-specific consent, future campaign lifecycle and aggregate reporting.
+- **Persistence:** SQLAlchemy async; SQLite for local V1. Alembic owns schema versioning and startup applies committed migrations.
+- **Telegram adapter:** Bot API. Operations on destination groups/channels are restricted to chats the operator administers and where the bot has the required rights.
+- **Observability:** structured logs, health checks, append-only consent events, audit events and CI.
 - **Background jobs:** deferred until there is a measured need; no unsolicited messaging scheduler.
-- **Observability:** structured logs, audit events, health checks and CI.
 
 ## Public community catalog
 
@@ -32,22 +33,55 @@ Verification is evidence-backed:
 
 The service provides deterministic pagination and filters by community type, verification status, category and language. It does not collect member lists, personal profiles, phone numbers, member counts or inferred demographic attributes. Creating a catalog record does not contact the community or its users. The caller owns the database transaction; the service flushes but does not commit.
 
-## Data flow
+### Admin catalog workflow
 
-Public community metadata from permitted discovery sources is normalized into a community catalog. Aggregate metrics and community classifications feed reports. Audience segments are based on declared interests and explicit consent. Campaign links are created for groups administered by the bot; join requests and membership updates are attributed to campaigns where Telegram exposes the relevant event.
+The admin router exposes:
+- `/community_add TYPE | PUBLIC_URL | TITLE | CATEGORY | LANGUAGE | DESCRIPTION`
+- `/community_list [pending|verified|rejected] [PAGE]`
+- `/community_verify ID verified|rejected PUBLIC_EVIDENCE_URL`
+- `/community_verify ID pending`
 
-## Admin catalog workflow
-
-The existing admin router exposes:
-- /community_add TYPE | PUBLIC_URL | TITLE | CATEGORY | LANGUAGE | DESCRIPTION
-- /community_list [pending|verified|rejected] [PAGE]
-- /community_verify ID verified|rejected PUBLIC_EVIDENCE_URL
-- /community_verify ID pending
-
-Catalog creation is manual and administrator-only. New records start pending. Verification or rejection requires a public evidence URL; reopening a record to pending clears prior evidence. Successful creation and verification changes write an AuditLog event in the same database transaction. Invalid input or failed transitions must not create an audit event or partially change the catalog.
+Catalog creation is manual and administrator-only. New records start pending. Verification or rejection requires a public evidence URL; reopening a record to pending clears prior evidence. Successful creation and verification changes write an `AuditLog` event in the same database transaction. Invalid input or failed transitions must not create an audit event or partially change the catalog.
 
 The command output escapes dynamic HTML and caps list responses below Telegram's message limit. These commands do not message community owners or members, create invite links, scrape participants or infer user characteristics.
 
+## Consent ledger and user workflow
+
+Consent is represented by an append-only event ledger, not by overwriting a single row. Each event records the Telegram user ID, one supported purpose, event type (`granted` or `revoked`), notice version, source and timestamp. The supported V1 purposes are:
+- `campaign_updates` — permission for campaign-related messages from this operator.
+- `interest_segmentation` — permission to use interests explicitly supplied by the user for topic segmentation.
+
+The current state for a user/purpose pair is determined by the most recently appended event. A grant for one purpose does not grant another. Repeated grants for an already active notice version are idempotent. A withdrawal appends a `revoked` event; it does not rewrite or delete the original grant. Re-granting later appends another grant event.
+
+User workflow:
+1. The user opens a private chat with the bot and sends `/consent`.
+2. The bot shows the status of each purpose separately.
+3. The user opens that purpose's notice and sees its version and scope.
+4. Consent is recorded only after the user separately presses `I agree`.
+5. An active purpose can be withdrawn from the consent menu. Group-chat menus and callbacks are rejected to prevent disclosure of personal consent status.
+
+`/start`, `/help`, viewing the consent menu and reading a notice do not create a consent event. Callback handling uses the clicking user's Telegram ID; it does not accept a user ID supplied in callback data.
+
+The database constrains event types, positive Telegram IDs and supported purposes. Database triggers reject UPDATE and DELETE on the consent ledger. Migration `0003` first validates legacy rows; if any row contains an invalid user ID or unsupported purpose, migration stops before creating the new ledger so an operator can review the untouched legacy table. Valid legacy records are copied into grant/revoke events while `consent_records` remains intact. Downgrade is refused once ledger events exist because dropping them would destroy consent history. SQLite and PostgreSQL are the supported dialects for the append-only enforcement.
+
+### Campaign enforcement boundary
+
+Campaign creation and delivery are not yet implemented. No message may be sent merely because a person is present in a public community or because a campaign exists. Before a future send path is enabled, it must:
+- map the campaign to one specific consent purpose;
+- check the user's current active consent immediately before delivery;
+- stop further processing for that purpose after a revocation;
+- write auditable delivery outcomes without claiming click-level attribution unless Telegram provides that event.
+
+Consent status alone is not proof of consent to unrelated purposes, third-party messages or unrelated campaigns.
+
+## Data flow
+
+Permitted public community metadata is normalized into the community catalog. Users separately provide interests and purpose-specific consent. Only declared interests may be used for future opt-in segmentation. Join requests and membership updates may be attributed to campaign links only where Telegram exposes the relevant event. Aggregate reports must distinguish confirmed join events from unknown or unavailable measurements; link creation is not a click metric.
+
+## Pre-launch requirements still open
+
+The current notice text and event ledger implement the V1 consent mechanism, but they do not replace the operator's complete privacy information. Before campaigns are activated, the product owner must finalize and disclose the responsible operator identity, data purposes and fields, recipients, retention/deletion periods, withdrawal/contact route and any applicable legal basis. Until then, campaign delivery stays disabled.
+
 ## V1 boundary
 
-The current branch provides configuration, bot startup, database migrations, admin ID filtering, a public-only community catalog service and administrator commands to add/list/review catalog records. Automated source discovery, purpose-specific append-only consent events, campaign lifecycle, invite-link lifecycle and analytics remain separate acceptance stages. No campaign may target or message an individual without applicable recorded consent.
+The branch provides core infrastructure, a public-only community catalog with admin create/list/review commands, and a private-chat, purpose-specific consent flow with append-only grant/revocation history. Automated discovery, campaign lifecycle and delivery, invite-link lifecycle/attribution, aggregate analytics, retention automation, backup/restore and production monitoring remain separate acceptance stages. The system is not yet a production-ready audience management service.
