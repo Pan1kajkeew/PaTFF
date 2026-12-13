@@ -28,6 +28,8 @@ class CampaignDomainError(ValueError):
 class CampaignDestinationProof:
     """Fresh proof that both the operator and bot can administer the target chat."""
 
+    target_chat_id: int
+    bot_telegram_id: int
     actor_telegram_id: int
     verified_at: datetime
 
@@ -107,6 +109,8 @@ async def verify_campaign_destination(
         )
 
     return CampaignDestinationProof(
+        target_chat_id=target_chat_id,
+        bot_telegram_id=bot_id,
         actor_telegram_id=actor_telegram_id,
         verified_at=datetime.now(UTC),
     )
@@ -204,6 +208,21 @@ async def transition_campaign(
                 "in the target chat."
             )
         _validate_actor_id(destination_proof.actor_telegram_id)
+        if (
+            isinstance(destination_proof.target_chat_id, bool)
+            or destination_proof.target_chat_id != campaign.target_chat_id
+        ):
+            raise CampaignDomainError(
+                "Destination permission proof belongs to a different target chat."
+            )
+        if (
+            isinstance(destination_proof.bot_telegram_id, bool)
+            or not isinstance(destination_proof.bot_telegram_id, int)
+            or destination_proof.bot_telegram_id <= 0
+        ):
+            raise CampaignDomainError(
+                "Destination permission proof has an invalid bot identity."
+            )
         if (
             not isinstance(destination_proof.verified_at, datetime)
             or destination_proof.verified_at.tzinfo is None
