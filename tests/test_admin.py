@@ -63,11 +63,17 @@ async def test_admin_panel_discloses_only_enabled_infrastructure_scope() -> None
 
     message.answer.assert_awaited_once_with(
         "Admin access confirmed.\n"
-        "V1 infrastructure is active; discovery and campaign controls are not enabled yet.\n"
+        "V1 infrastructure is active; campaign management is metadata-only and does not send messages.\n"
         "Available catalog commands:\n"
         "/community_add — add public community metadata\n"
         "/community_list — browse catalog records\n"
         "/community_verify — review a catalog record\n"
+        "Campaign commands:\n"
+        "/campaign_create — create a draft for an operator-administered group/channel\n"
+        "/campaigns — list campaign records\n"
+        "/campaign_activate — verify permissions and mark a campaign active\n"
+        "/campaign_pause and /campaign_archive — stop further campaign operations\n"
+        "Activation does not send messages or create invite links.\n"
         "No member lists or unsolicited messaging are collected or sent."
     )
 
