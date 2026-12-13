@@ -15,7 +15,7 @@ Telegram Audience Manager is a consent-first toolkit for discovering public Tele
 
 **V1 — Core Infrastructure, Public Catalog and Consent Foundation (in progress)**
 
-The repository contains the aiogram bot, numeric-ID administrator authorization, async SQLAlchemy/Alembic database bootstrap, and a public-community catalog service with canonical URL validation, source provenance, verification states, pagination and filters. Administrators can use /community_add, /community_list and /community_verify; catalog creation and verification decisions are audited transactionally. The catalog is metadata-only: it does not collect member lists or grant permission to message community users. Automated public-source discovery and campaign operations remain under development. The user-controlled /consent flow records separate campaign_updates and interest_segmentation choices in an append-only event ledger; viewing /start, /consent or a notice never grants consent.
+The repository contains the aiogram bot, numeric-ID administrator authorization, async SQLAlchemy/Alembic database bootstrap, and a public-community catalog service with canonical URL validation, source provenance, verification states, pagination and filters. Administrators can use /community_add, /community_list and /community_verify; catalog creation and verification decisions are audited transactionally. The catalog is metadata-only: it does not collect member lists or grant permission to message community users. Automated public-source discovery, user-declared interest editing and actual campaign delivery remain under development. Admin campaign lifecycle management is implemented: campaigns can be created as drafts, listed, activated after checking Telegram destination permissions, paused and archived. Campaign activation changes metadata only; it never sends messages or creates invite links. The user-controlled /consent flow records separate campaign_updates and interest_segmentation choices in an append-only event ledger; viewing /start, /consent or a notice never grants consent.
 
 Administrator command examples:
 
@@ -25,6 +25,18 @@ Administrator command examples:
 - /community_verify 12 pending
 
 A verification or rejection decision requires a public evidence URL. Reopening a record to pending clears the previous decision evidence. These commands do not invite, message or scrape users.
+
+Campaign lifecycle commands (administrator only):
+
+- `/campaign_create NAME | NEGATIVE_GROUP_OR_CHANNEL_ID`
+- `/campaigns [draft|active|paused|archived] [PAGE]`
+- `/campaign_activate ID`
+- `/campaign_pause ID`
+- `/campaign_archive ID`
+
+Example: `/campaign_create Spring opt-in | -1001234567890`
+
+The campaign target must be an operator-administered Telegram group, supergroup or channel. Activation checks that the acting operator and the bot are administrators there; the bot must have `can_invite_users` when it is an administrator. The proof is time-limited and checked again when a paused campaign is resumed. Campaign states are workflow metadata only: `active` does not trigger sending, create invite links or imply a user's consent. No campaign delivery is enabled.
 
 ## Configure the bot locally
 
