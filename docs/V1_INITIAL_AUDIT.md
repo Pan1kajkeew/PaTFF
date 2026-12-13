@@ -102,7 +102,7 @@ The consent mechanism is implemented, but the campaign send path is not. Therefo
 - [x] Legacy consent migration with preflight and preservation
 - [x] User consent UI with separate grant and withdrawal
 - [x] Private-chat restriction for consent controls
-- [x] 117 tests, Ruff and compile verification on implementation HEAD 72dfd89d...
+- [x] 117 tests, Ruff and compile verification on branch HEAD 989e7d8e...
 - [x] Exact-HEAD CI verification of latest documentation commit
 - [ ] Live Telegram command/update test
 - [ ] Automated public-source discovery adapters with source-specific rate and terms controls
