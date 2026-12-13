@@ -5,7 +5,6 @@ import logging
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.filters.callback_data import CallbackData
-from aiogram.filters.callback_data import CallbackData as CallbackDataBase
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
