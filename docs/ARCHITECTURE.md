@@ -12,11 +12,25 @@
 ## Components
 
 - **Bot interface (aiogram):** commands, admin UX, campaign controls.
-- **Application services:** discovery catalog, segmentation, campaigns and reporting.
-- **Telegram adapters:** Bot API for owned destination groups; optional MTProto adapter only for permitted account-level workflows.
+- **Application services:** public community catalog, voluntary segmentation, consent, campaigns and reporting.
+- **Telegram adapters:** Bot API for owned destination groups; optional MTProto adapter only for explicitly permitted account-level workflows.
 - **Persistence:** SQLAlchemy async; SQLite for local V1, PostgreSQL for production scale. Alembic owns schema versioning; application startup applies committed migrations.
 - **Background jobs:** deferred until there is a measured need; no unsolicited messaging scheduler.
 - **Observability:** structured logs, audit events, health checks and CI.
+
+## Public community catalog
+
+The catalog stores only public channel/group metadata: title, canonical public URL, community type, declared language/category, public description, source/provenance reference and verification evidence. A new record starts in `pending`.
+
+Only public `t.me/<username>` or `telegram.me/<username>` links are accepted. Private invite hashes, `joinchat` links, private chat identifiers, message links and arbitrary external hosts are rejected. URL aliases are normalized to a canonical HTTPS `t.me` URL before uniqueness checks.
+
+Verification is evidence-backed:
+- `pending → verified` requires a public evidence URL.
+- `pending → rejected` requires a public evidence URL.
+- `verified/rejected → pending` reopens a record for review and clears the previous decision evidence.
+- Repeating the current decision is allowed to refresh its evidence/timestamp.
+
+The service provides deterministic pagination and filters by community type, verification status, category and language. It does not collect member lists, personal profiles, phone numbers, member counts or inferred demographic attributes. Creating a catalog record does not contact the community or its users. The caller owns the database transaction; the service flushes but does not commit.
 
 ## Data flow
 
@@ -24,4 +38,4 @@ Public community metadata from permitted discovery sources is normalized into a 
 
 ## V1 boundary
 
-V1 provides configuration, bot startup, database bootstrap, basic command handling and CI. Discovery, consent workflows, campaigns, invite-link lifecycle and dashboard are later milestones.
+The current branch provides configuration, bot startup, database migrations, basic command handling, admin ID filtering, and the initial community catalog domain service. Catalog handlers/UI, campaign lifecycle, consent workflows, invite-link lifecycle and analytics remain separate acceptance stages. No campaign may target a user without applicable recorded consent.
