@@ -51,12 +51,47 @@ class Community(Base):
 
 class Campaign(Base):
     __tablename__ = "campaigns"
+    __table_args__ = (
+        CheckConstraint(
+            "target_chat_id < 0",
+            name="ck_campaigns_negative_target_chat",
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'active', 'paused', 'archived')",
+            name="ck_campaigns_status",
+        ),
+        CheckConstraint(
+            "status != 'active' OR (destination_verified_at IS NOT NULL "
+            "AND destination_verified_by_telegram_id IS NOT NULL "
+            "AND destination_verified_by_telegram_id > 0)",
+            name="ck_campaigns_active_requires_destination_proof",
+        ),
+        CheckConstraint(
+            "(destination_verified_at IS NULL AND destination_verified_by_telegram_id IS NULL) "
+            "OR (destination_verified_at IS NOT NULL "
+            "AND destination_verified_by_telegram_id IS NOT NULL "
+            "AND destination_verified_by_telegram_id > 0)",
+            name="ck_campaigns_destination_proof_pair",
+        ),
+        Index("ix_campaigns_status_created_at", "status", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     target_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="draft")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="draft", server_default="draft"
+    )
+    destination_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    destination_verified_by_telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
 
 
 class InviteLink(Base):
