@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -22,7 +23,10 @@ def utc_now() -> datetime:
 
 class Community(Base):
     __tablename__ = "communities"
-    __table_args__ = (UniqueConstraint("public_url", name="uq_communities_public_url"),)
+    __table_args__ = (
+        UniqueConstraint("public_url", name="uq_communities_public_url"),
+        Index("ix_communities_verification_status", "verification_status"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
