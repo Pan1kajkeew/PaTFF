@@ -192,7 +192,7 @@ async def community_list_handler(
             entry_lines.append(f"Category: {escape(community.category)}")
         if community.language:
             entry_lines.append(f"Language: {escape(community.language)}")
-        entry = "\\n\\n" + "\\n".join(entry_lines)
+        entry = "\n\n" + "\n".join(entry_lines)
         if current_length + len(entry) > MAX_CATALOG_MESSAGE_LENGTH:
             omitted = True
             break
@@ -200,8 +200,8 @@ async def community_list_handler(
         current_length += len(entry)
 
     if omitted:
-        lines.append("\\nFurther records omitted; use a narrower filter or another page.")
-    await message.answer("\\n".join(lines))
+        lines.append("\nFurther records omitted; use a narrower filter or another page.")
+    await message.answer("\n".join(lines))
 
 
 @router.message(Command("community_verify"), AdminFilter())
