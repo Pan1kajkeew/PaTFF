@@ -71,7 +71,9 @@ async def verify_campaign_destination(
 
     bot_id = getattr(bot, "id", None)
     if isinstance(bot_id, bool) or not isinstance(bot_id, int) or bot_id <= 0:
-        raise CampaignDomainError("The bot identity is unavailable; target permissions cannot be checked.")
+        raise CampaignDomainError(
+            "The bot identity is unavailable; target permissions cannot be checked."
+        )
 
     try:
         chat = await bot.get_chat(chat_id=target_chat_id)
@@ -198,7 +200,8 @@ async def transition_campaign(
     if normalized_status == "active":
         if destination_proof is None:
             raise CampaignDomainError(
-                "Activation requires fresh proof of operator and bot permissions in the target chat."
+                "Activation requires fresh proof of operator and bot permissions "
+                "in the target chat."
             )
         _validate_actor_id(destination_proof.actor_telegram_id)
         if (
@@ -206,7 +209,9 @@ async def transition_campaign(
             or destination_proof.verified_at.tzinfo is None
             or destination_proof.verified_at.utcoffset() is None
         ):
-            raise CampaignDomainError("Destination permission proof must have a timezone-aware timestamp.")
+            raise CampaignDomainError(
+                "Destination permission proof must have a timezone-aware timestamp."
+            )
         proof_age = datetime.now(UTC) - destination_proof.verified_at.astimezone(UTC)
         if proof_age < timedelta(0) or proof_age > DESTINATION_PROOF_MAX_AGE:
             raise CampaignDomainError(
@@ -215,7 +220,9 @@ async def transition_campaign(
         campaign.destination_verified_at = destination_proof.verified_at
         campaign.destination_verified_by_telegram_id = destination_proof.actor_telegram_id
     elif destination_proof is not None:
-        raise CampaignDomainError("Destination permission proof is only accepted during activation.")
+        raise CampaignDomainError(
+            "Destination permission proof is only accepted during activation."
+        )
 
     campaign.status = normalized_status
     campaign.updated_at = datetime.now(UTC)
