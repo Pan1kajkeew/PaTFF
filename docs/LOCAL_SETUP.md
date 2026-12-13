@@ -42,7 +42,7 @@ python -m app.main
 
 On Windows, activate the virtual environment with `.venv\Scripts\activate`.
 
-## 5. Public repository safety
+Application startup applies pending Alembic migrations before starting Telegram polling. Do not edit the database schema manually; add a new migration for every schema change.\n\n## 5. Public repository safety
 
 This repository is public. Never commit or paste into source files:
 - `.env` or bot tokens;
