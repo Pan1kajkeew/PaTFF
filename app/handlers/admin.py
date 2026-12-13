@@ -473,6 +473,9 @@ async def campaign_activate_handler(
             if campaign is None:
                 await message.answer("Campaign not found.")
                 return
+            if campaign.status == "active":
+                await message.answer(f"Campaign #{campaign_id} is already active.")
+                return
             target_chat_id = campaign.target_chat_id
 
         proof = await verify_campaign_destination(
@@ -493,14 +496,15 @@ async def campaign_activate_handler(
                     new_status="active",
                     destination_proof=proof,
                 )
-                session.add(
-                    AuditLog(
-                        actor_telegram_id=message.from_user.id,
-                        action=f"campaign.status.{previous_status}.active",
-                        object_type="campaign",
-                        object_id=str(campaign.id),
+                if campaign.status != previous_status:
+                    session.add(
+                        AuditLog(
+                            actor_telegram_id=message.from_user.id,
+                            action=f"campaign.status.{previous_status}.{campaign.status}",
+                            object_type="campaign",
+                            object_id=str(campaign.id),
+                        )
                     )
-                )
     except CampaignDomainError as exc:
         await message.answer(f"Campaign not activated: {escape(str(exc))}")
         return
@@ -535,14 +539,15 @@ async def campaign_pause_handler(
                     campaign,
                     new_status="paused",
                 )
-                session.add(
-                    AuditLog(
-                        actor_telegram_id=message.from_user.id if message.from_user else None,
-                        action=f"campaign.status.{previous_status}.paused",
-                        object_type="campaign",
-                        object_id=str(campaign.id),
+                if campaign.status != previous_status:
+                    session.add(
+                        AuditLog(
+                            actor_telegram_id=message.from_user.id if message.from_user else None,
+                            action=f"campaign.status.{previous_status}.paused",
+                            object_type="campaign",
+                            object_id=str(campaign.id),
+                        )
                     )
-                )
     except CampaignDomainError as exc:
         await message.answer(f"Campaign not paused: {escape(str(exc))}")
         return
@@ -576,14 +581,15 @@ async def campaign_archive_handler(
                     campaign,
                     new_status="archived",
                 )
-                session.add(
-                    AuditLog(
-                        actor_telegram_id=message.from_user.id if message.from_user else None,
-                        action=f"campaign.status.{previous_status}.archived",
-                        object_type="campaign",
-                        object_id=str(campaign.id),
+                if campaign.status != previous_status:
+                    session.add(
+                        AuditLog(
+                            actor_telegram_id=message.from_user.id if message.from_user else None,
+                            action=f"campaign.status.{previous_status}.archived",
+                            object_type="campaign",
+                            object_id=str(campaign.id),
+                        )
                     )
-                )
     except CampaignDomainError as exc:
         await message.answer(f"Campaign not archived: {escape(str(exc))}")
         return
