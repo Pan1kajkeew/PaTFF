@@ -21,6 +21,7 @@ from app.services.communities import (
 router = Router(name="admin")
 logger = logging.getLogger(__name__)
 CATALOG_PAGE_SIZE = 10
+MAX_CATALOG_MESSAGE_LENGTH = 3500
 CATALOG_STATUSES = frozenset({"pending", "verified", "rejected"})
 
 
@@ -177,20 +178,30 @@ async def community_list_handler(
         return
 
     lines = [f"<b>Public community catalog — page {page}</b>"]
+    current_length = len(lines[0])
+    omitted = False
     for community in communities:
         safe_url = escape(community.public_url, quote=True)
-        lines.append(
-            f"\n<b>#{community.id} {escape(community.title)}</b>\n"
-            f'<a href="{safe_url}">{escape(community.public_url)}</a>\n'
+        entry_lines = [
+            f"<b>#{community.id} {escape(community.title)}</b>",
+            f'<a href="{safe_url}">{escape(community.public_url)}</a>',
             f"Type: {escape(community.community_type)} · "
-            f"Status: {escape(community.verification_status)}"
-        )
+            f"Status: {escape(community.verification_status)}",
+        ]
         if community.category:
-            lines.append(f"Category: {escape(community.category)}")
+            entry_lines.append(f"Category: {escape(community.category)}")
         if community.language:
-            lines.append(f"Language: {escape(community.language)}")
+            entry_lines.append(f"Language: {escape(community.language)}")
+        entry = "\\n\\n" + "\\n".join(entry_lines)
+        if current_length + len(entry) > MAX_CATALOG_MESSAGE_LENGTH:
+            omitted = True
+            break
+        lines.append(entry)
+        current_length += len(entry)
 
-    await message.answer("\n".join(lines))
+    if omitted:
+        lines.append("\\nFurther records omitted; use a narrower filter or another page.")
+    await message.answer("\\n".join(lines))
 
 
 @router.message(Command("community_verify"), AdminFilter())
