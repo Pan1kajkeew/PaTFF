@@ -67,7 +67,8 @@ async def admin_panel(message: Message) -> None:
         "/invite_create — create an expiring join-request link for an active campaign\n"
         "/invite_list — list links for a campaign\n"
         "/invite_revoke — revoke one link\n"
-        "Links are created only for destinations you administer. The bot does not send them to users.\n"
+        "Links are created only for destinations you administer. "
+        "The bot does not send them to users.\n"
         "No member lists or unsolicited messaging are collected or sent."
     )
 
