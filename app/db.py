@@ -7,6 +7,10 @@ from alembic.config import Config
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 
+class Base(DeclarativeBase):
+    """Declarative base shared by application models and Alembic."""
+
+
 def build_engine(database_url: str) -> AsyncEngine:
     if database_url.startswith("sqlite"):
         database_path = database_url.split("///", maxsplit=1)[-1]
