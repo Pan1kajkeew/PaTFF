@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 from alembic import command
-from sqlalchemy import select, text
+from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -343,7 +343,7 @@ async def test_consent_ledger_migration_refuses_invalid_legacy_rows_without_data
             )
             table_names = await connection.run_sync(
                 lambda sync_connection: set(
-                    __import__("sqlalchemy").inspect(sync_connection).get_table_names()
+                    inspect(sync_connection).get_table_names()
                 )
             )
 
