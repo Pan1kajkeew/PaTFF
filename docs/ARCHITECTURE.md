@@ -13,7 +13,7 @@
 ## Components
 
 - **Bot interface (aiogram):** general commands, user consent controls and administrator catalog commands.
-- **Application services:** public community catalog, purpose-specific consent, future campaign lifecycle and aggregate reporting.
+- **Application services:** public community catalog, purpose-specific consent, permission-verified campaign lifecycle (metadata only) and aggregate reporting.
 - **Persistence:** SQLAlchemy async; SQLite for local V1. Alembic owns schema versioning and startup applies committed migrations.
 - **Telegram adapter:** Bot API. Operations on destination groups/channels are restricted to chats the operator administers and where the bot has the required rights.
 - **Observability:** structured logs, health checks, append-only consent events, audit events and CI.
@@ -64,15 +64,41 @@ User workflow:
 
 The database constrains event types, positive Telegram IDs and supported purposes. Database triggers reject UPDATE and DELETE on the consent ledger. Migration `0003` first validates legacy rows; if any row contains an invalid user ID or unsupported purpose, migration stops before creating the new ledger so an operator can review the untouched legacy table. Valid legacy records are copied into grant/revoke events while `consent_records` remains intact. Downgrade is refused once ledger events exist because dropping them would destroy consent history. SQLite and PostgreSQL are the supported dialects for the append-only enforcement.
 
-### Campaign enforcement boundary
+## Campaign lifecycle — management only, no delivery
 
-Campaign creation and delivery are not yet implemented. No message may be sent merely because a person is present in a public community or because a campaign exists. Before a future send path is enabled, it must:
-- map the campaign to one specific consent purpose;
-- check the user's current active consent immediately before delivery;
-- stop further processing for that purpose after a revocation;
-- write auditable delivery outcomes without claiming click-level attribution unless Telegram provides that event.
+Campaign records are operational metadata. Their lifecycle status is not a send instruction and does not create permission to contact anyone.
 
-Consent status alone is not proof of consent to unrelated purposes, third-party messages or unrelated campaigns.
+The V1 lifecycle is:
+- `draft → active`: allowed only after a fresh Telegram destination-rights check.
+- `draft → archived`: allowed.
+- `active → paused` or `active → archived`: allowed.
+- `paused → active`: requires a new destination-rights check.
+- `paused → archived`: allowed.
+- `archived`: terminal; it cannot be reactivated.
+
+Campaign creation accepts a positive-length name and a negative Telegram group/channel chat ID, and creates a `draft`. It does not call Telegram, send messages or create invite links. The database enforces negative target IDs, the supported state set, paired permission-proof fields and the rule that an `active` row must contain a verifier ID and verification timestamp.
+
+Before activation, the bot checks the target with `get_chat`, confirms that it is a group, supergroup or channel, and calls `get_chat_member` for both the acting administrator and the bot. Both must be creator/administrator; if the bot is an administrator, it must have `can_invite_users`. Any Telegram API verification failure is fail-closed. The resulting proof is timestamped in UTC, expires after five minutes, and records the operator's numeric Telegram ID. Reactivation repeats the full check.
+
+External Telegram calls happen before the database write transaction. The handler then reloads the campaign inside the transaction, applies the state transition and writes an audit event only when the status actually changes. Invalid transitions and failed permission checks do not produce a successful state update. The commands are admin-only:
+- `/campaign_create NAME | NEGATIVE_GROUP_OR_CHANNEL_ID`
+- `/campaigns [draft|active|paused|archived] [PAGE]`
+- `/campaign_activate ID`
+- `/campaign_pause ID`
+- `/campaign_archive ID`
+
+Migration `0004_campaign_lifecycle` preserves eligible legacy draft rows and backfills `updated_at` from `created_at`. It stops before modifying campaign rows if legacy rows have a non-group target, an unsupported state or an old `active` state without permission proof. Downgrade is refused while campaign rows exist, avoiding silent loss of the new lifecycle and verification record.
+
+### Future delivery enforcement boundary
+
+Campaign message delivery remains unimplemented and disabled. No message may be sent merely because a person is present in a public community, because a campaign exists, or because its status is `active`. Before any future send or user-level processing path is enabled, it must:
+- bind each campaign to one explicit consent purpose;
+- check the user's current active consent immediately before each individual operation;
+- stop processing that purpose after a revocation;
+- write auditable delivery outcomes;
+- report only Telegram-observable attribution events and never infer clicks from link creation.
+
+A campaign's destination permission proof is not user consent. Consent status is not proof of consent to unrelated purposes, third-party messages or unrelated campaigns.
 
 ## Data flow
 
@@ -84,4 +110,4 @@ The current notice text and event ledger implement the V1 consent mechanism, but
 
 ## V1 boundary
 
-The branch provides core infrastructure, a public-only community catalog with admin create/list/review commands, and a private-chat, purpose-specific consent flow with append-only grant/revocation history. Automated discovery, campaign lifecycle and delivery, invite-link lifecycle/attribution, aggregate analytics, retention automation, backup/restore and production monitoring remain separate acceptance stages. The system is not yet a production-ready audience management service.
+The branch provides core infrastructure, a public-only community catalog, a private-chat purpose-specific append-only consent flow, and admin campaign lifecycle commands with fresh Telegram destination-permission checks. Automated community discovery, user-declared interest editing, campaign delivery, invite-link lifecycle/attribution, aggregate analytics, retention automation, backup/restore and production monitoring remain separate acceptance stages. An active campaign is metadata only; it does not send messages. The system is not yet a production-ready audience management service.
