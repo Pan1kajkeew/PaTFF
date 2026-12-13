@@ -260,7 +260,7 @@ async def test_campaign_lifecycle_requires_fresh_check_on_resume_and_archive_is_
                 campaign,
                 new_status="active",
                 destination_proof=CampaignDestinationProof(
-                    target_chat_id=-1001002,
+                    target_chat_id=-1001234567890,
                     bot_telegram_id=500,
                     actor_telegram_id=123,
                     verified_at=datetime.now(UTC),
@@ -274,6 +274,8 @@ async def test_campaign_lifecycle_requires_fresh_check_on_resume_and_archive_is_
                     campaign,
                     new_status="active",
                     destination_proof=CampaignDestinationProof(
+                        target_chat_id=-1001234567890,
+                        bot_telegram_id=500,
                         actor_telegram_id=123,
                         verified_at=datetime.now(UTC),
                     ),
