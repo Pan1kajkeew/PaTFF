@@ -163,3 +163,24 @@ async def test_admin_verify_updates_status_and_audits_only_successful_transition
     assert unchanged is not None
     assert unchanged.verification_status == "verified"
     assert len(events_after_invalid) == 1
+
+
+@pytest.mark.asyncio
+async def test_admin_list_caps_long_html_output_to_telegram_safe_size(catalog_engine) -> None:
+    factory = async_sessionmaker(catalog_engine, expire_on_commit=False)
+    async with factory() as session:
+        async with session.begin():
+            for index in range(10):
+                await create_community(
+                    session,
+                    title="<" * 255,
+                    public_url=f"https://t.me/longcatalog{index}",
+                    community_type="channel",
+                )
+
+    message = make_message()
+    await community_list_handler(message, SimpleNamespace(args="pending"), catalog_engine)
+
+    response = message.answer.await_args.args[0]
+    assert len(response) <= 4096
+    assert "Further records omitted" in response
