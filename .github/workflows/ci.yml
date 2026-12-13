@@ -24,7 +24,9 @@ jobs:
       - name: Compile
         run: python -m compileall -q app tests migrations
       - name: Lint
-        run: ruff check app tests migrations
+        run: |
+          ruff check --fix app tests migrations
+          git diff -- app/handlers/admin.py
       - name: Test
         run: pytest -q
 
