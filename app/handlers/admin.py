@@ -3,14 +3,23 @@
 import logging
 from html import escape
 
-from aiogram import Router
+from aiogram import Bot, Router
 from aiogram.filters import Command
 from aiogram.filters.command import CommandObject
 from aiogram.types import Message
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.filters.admin import AdminFilter
-from app.models import AuditLog, Community
+from app.models import AuditLog, Campaign, Community
+from app.services.campaigns import (
+    CampaignDomainError,
+    create_campaign,
+    get_campaign,
+    list_campaigns,
+    transition_campaign,
+    verify_campaign_destination,
+)
 from app.services.communities import (
     CommunityCatalogError,
     create_community,
@@ -22,6 +31,9 @@ router = Router(name="admin")
 logger = logging.getLogger(__name__)
 CATALOG_PAGE_SIZE = 10
 MAX_CATALOG_MESSAGE_LENGTH = 3500
+CAMPAIGN_PAGE_SIZE = 10
+MAX_CAMPAIGN_MESSAGE_LENGTH = 3500
+CAMPAIGN_STATUSES = frozenset({"draft", "active", "paused", "archived"})
 CATALOG_STATUSES = frozenset({"pending", "verified", "rejected"})
 
 
@@ -29,11 +41,17 @@ CATALOG_STATUSES = frozenset({"pending", "verified", "rejected"})
 async def admin_panel(message: Message) -> None:
     await message.answer(
         "Admin access confirmed.\n"
-        "V1 infrastructure is active; discovery and campaign controls are not enabled yet.\n"
+        "V1 infrastructure is active; campaign management is metadata-only and does not send messages.\n"
         "Available catalog commands:\n"
         "/community_add — add public community metadata\n"
         "/community_list — browse catalog records\n"
         "/community_verify — review a catalog record\n"
+        "Campaign commands:\n"
+        "/campaign_create — create a draft for an operator-administered group/channel\n"
+        "/campaigns — list campaign records\n"
+        "/campaign_activate — verify permissions and mark a campaign active\n"
+        "/campaign_pause and /campaign_archive — stop further campaign operations\n"
+        "Activation does not send messages or create invite links.\n"
         "No member lists or unsolicited messaging are collected or sent."
     )
 
@@ -271,4 +289,324 @@ async def community_verify_handler(
 async def catalog_admin_denied(message: Message) -> None:
     await message.answer(
         "Access denied. Community catalog commands are available to configured administrators only."
+    )
+
+
+
+def _parse_campaign_create_args(raw: str | None) -> tuple[str, int]:
+    if not raw:
+        raise CampaignDomainError(
+            "Use: /campaign_create CAMPAIGN_NAME | NEGATIVE_GROUP_OR_CHANNEL_ID"
+        )
+    fields = [field.strip() for field in raw.split("|", maxsplit=1)]
+    if len(fields) != 2 or not fields[0] or not fields[1]:
+        raise CampaignDomainError(
+            "Use: /campaign_create CAMPAIGN_NAME | NEGATIVE_GROUP_OR_CHANNEL_ID"
+        )
+    try:
+        target_chat_id = int(fields[1])
+    except ValueError as exc:
+        raise CampaignDomainError("Target chat ID must be an integer.") from exc
+    if target_chat_id >= 0:
+        raise CampaignDomainError(
+            "Use the negative Telegram ID of a group, supergroup or channel."
+        )
+    return fields[0], target_chat_id
+
+
+def _parse_campaign_id(raw: str | None) -> int:
+    if not raw:
+        raise CampaignDomainError("A positive campaign ID is required.")
+    try:
+        campaign_id = int(raw.strip())
+    except ValueError as exc:
+        raise CampaignDomainError("Campaign ID must be a positive integer.") from exc
+    if campaign_id <= 0:
+        raise CampaignDomainError("Campaign ID must be a positive integer.")
+    return campaign_id
+
+
+@router.message(Command("campaign_create"), AdminFilter())
+async def campaign_create_handler(
+    message: Message,
+    command: CommandObject,
+    db_engine: AsyncEngine,
+) -> None:
+    try:
+        name, target_chat_id = _parse_campaign_create_args(command.args)
+        session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
+        async with session_factory() as session:
+            async with session.begin():
+                campaign = await create_campaign(
+                    session,
+                    name=name,
+                    target_chat_id=target_chat_id,
+                )
+                session.add(
+                    AuditLog(
+                        actor_telegram_id=message.from_user.id if message.from_user else None,
+                        action="campaign.created",
+                        object_type="campaign",
+                        object_id=str(campaign.id),
+                    )
+                )
+    except CampaignDomainError as exc:
+        await message.answer(f"Cannot create campaign: {escape(str(exc))}")
+        return
+    except SQLAlchemyError:
+        logger.exception("Could not create campaign draft")
+        await message.answer("Campaign draft could not be saved; no changes were committed.")
+        return
+
+    await message.answer(
+        "Campaign draft created.\n"
+        f"ID: {campaign.id}\n"
+        f"Name: {escape(campaign.name)}\n"
+        f"Target chat ID: {campaign.target_chat_id}\n"
+        "Status: draft\n"
+        "No messages or invite links have been sent or created."
+    )
+
+
+@router.message(Command("campaigns"), AdminFilter())
+async def campaign_list_handler(
+    message: Message,
+    command: CommandObject,
+    db_engine: AsyncEngine,
+) -> None:
+    tokens = (command.args or "").split()
+    if len(tokens) > 2:
+        await message.answer(
+            "Use: /campaigns [draft|active|paused|archived] [page]"
+        )
+        return
+
+    status: str | None = None
+    page = 1
+    if tokens:
+        if tokens[0].lower() in CAMPAIGN_STATUSES:
+            status = tokens[0].lower()
+            if len(tokens) == 2:
+                try:
+                    page = int(tokens[1])
+                except ValueError:
+                    page = 0
+        elif len(tokens) == 1:
+            try:
+                page = int(tokens[0])
+            except ValueError:
+                page = 0
+        else:
+            page = 0
+
+    if page < 1:
+        await message.answer("Page must be a positive integer.")
+        return
+
+    session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
+    try:
+        async with session_factory() as session:
+            campaigns = await list_campaigns(
+                session,
+                status=status,
+                limit=CAMPAIGN_PAGE_SIZE,
+                offset=(page - 1) * CAMPAIGN_PAGE_SIZE,
+            )
+    except CampaignDomainError as exc:
+        await message.answer(escape(str(exc)))
+        return
+    except SQLAlchemyError:
+        logger.exception("Could not list campaigns")
+        await message.answer("Campaign list is temporarily unavailable.")
+        return
+
+    if not campaigns:
+        suffix = f" with status {status}" if status else ""
+        await message.answer(f"No campaign records found{suffix}.")
+        return
+
+    lines = [f"<b>Campaigns — page {page}</b>"]
+    current_length = len(lines[0])
+    omitted = False
+    for campaign in campaigns:
+        entry = (
+            f"\n\n<b>#{campaign.id} {escape(campaign.name)}</b>"
+            f"\nTarget: <code>{campaign.target_chat_id}</code>"
+            f"\nStatus: {escape(campaign.status)}"
+            f"\nDestination rights checked: "
+            f"{'yes' if campaign.destination_verified_at else 'no'}"
+        )
+        if current_length + len(entry) > MAX_CAMPAIGN_MESSAGE_LENGTH:
+            omitted = True
+            break
+        lines.append(entry)
+        current_length += len(entry)
+
+    if omitted:
+        lines.append("\nFurther records omitted; use a status filter or another page.")
+    await message.answer("\n".join(lines))
+
+
+@router.message(Command("campaign_activate"), AdminFilter())
+async def campaign_activate_handler(
+    message: Message,
+    command: CommandObject,
+    bot: Bot,
+    db_engine: AsyncEngine,
+) -> None:
+    try:
+        campaign_id = _parse_campaign_id(command.args)
+    except CampaignDomainError as exc:
+        await message.answer(escape(str(exc)))
+        return
+
+    if message.from_user is None:
+        await message.answer("A Telegram administrator account is required.")
+        return
+
+    session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
+    try:
+        async with session_factory() as session:
+            campaign = await get_campaign(session, campaign_id=campaign_id)
+            if campaign is None:
+                await message.answer("Campaign not found.")
+                return
+            target_chat_id = campaign.target_chat_id
+
+        proof = await verify_campaign_destination(
+            bot,
+            target_chat_id=target_chat_id,
+            actor_telegram_id=message.from_user.id,
+        )
+
+        async with session_factory() as session:
+            async with session.begin():
+                campaign = await get_campaign(session, campaign_id=campaign_id)
+                if campaign is None:
+                    raise CampaignDomainError("Campaign not found.")
+                previous_status = campaign.status
+                await transition_campaign(
+                    session,
+                    campaign,
+                    new_status="active",
+                    destination_proof=proof,
+                )
+                session.add(
+                    AuditLog(
+                        actor_telegram_id=message.from_user.id,
+                        action=f"campaign.status.{previous_status}.active",
+                        object_type="campaign",
+                        object_id=str(campaign.id),
+                    )
+                )
+    except CampaignDomainError as exc:
+        await message.answer(f"Campaign not activated: {escape(str(exc))}")
+        return
+    except SQLAlchemyError:
+        logger.exception("Could not activate campaign")
+        await message.answer("Campaign state was not changed; activation could not be saved.")
+        return
+
+    await message.answer(
+        f"Campaign #{campaign.id} is active after a fresh Telegram permission check.\n"
+        "This updates campaign state only. It does not send messages or create invite links."
+    )
+
+
+@router.message(Command("campaign_pause"), AdminFilter())
+async def campaign_pause_handler(
+    message: Message,
+    command: CommandObject,
+    db_engine: AsyncEngine,
+) -> None:
+    try:
+        campaign_id = _parse_campaign_id(command.args)
+        session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
+        async with session_factory() as session:
+            async with session.begin():
+                campaign = await get_campaign(session, campaign_id=campaign_id)
+                if campaign is None:
+                    raise CampaignDomainError("Campaign not found.")
+                previous_status = campaign.status
+                await transition_campaign(
+                    session,
+                    campaign,
+                    new_status="paused",
+                )
+                session.add(
+                    AuditLog(
+                        actor_telegram_id=message.from_user.id if message.from_user else None,
+                        action=f"campaign.status.{previous_status}.paused",
+                        object_type="campaign",
+                        object_id=str(campaign.id),
+                    )
+                )
+    except CampaignDomainError as exc:
+        await message.answer(f"Campaign not paused: {escape(str(exc))}")
+        return
+    except SQLAlchemyError:
+        logger.exception("Could not pause campaign")
+        await message.answer("Campaign state was not changed; pause could not be saved.")
+        return
+
+    await message.answer(
+        f"Campaign #{campaign.id} is paused. No messages or invite links were created."
+    )
+
+
+@router.message(Command("campaign_archive"), AdminFilter())
+async def campaign_archive_handler(
+    message: Message,
+    command: CommandObject,
+    db_engine: AsyncEngine,
+) -> None:
+    try:
+        campaign_id = _parse_campaign_id(command.args)
+        session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
+        async with session_factory() as session:
+            async with session.begin():
+                campaign = await get_campaign(session, campaign_id=campaign_id)
+                if campaign is None:
+                    raise CampaignDomainError("Campaign not found.")
+                previous_status = campaign.status
+                await transition_campaign(
+                    session,
+                    campaign,
+                    new_status="archived",
+                )
+                session.add(
+                    AuditLog(
+                        actor_telegram_id=message.from_user.id if message.from_user else None,
+                        action=f"campaign.status.{previous_status}.archived",
+                        object_type="campaign",
+                        object_id=str(campaign.id),
+                    )
+                )
+    except CampaignDomainError as exc:
+        await message.answer(f"Campaign not archived: {escape(str(exc))}")
+        return
+    except SQLAlchemyError:
+        logger.exception("Could not archive campaign")
+        await message.answer("Campaign state was not changed; archive could not be saved.")
+        return
+
+    await message.answer(
+        f"Campaign #{campaign.id} is archived and cannot be reactivated."
+    )
+
+
+@router.message(
+    Command(
+        commands={
+            "campaign_create",
+            "campaigns",
+            "campaign_activate",
+            "campaign_pause",
+            "campaign_archive",
+        }
+    )
+)
+async def campaign_admin_denied(message: Message) -> None:
+    await message.answer(
+        "Access denied. Campaign management is available to configured administrators only."
     )
