@@ -59,6 +59,22 @@ def _create_append_only_guards() -> None:
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    invalid_legacy_rows = bind.execute(
+        sa.text(
+            "SELECT COUNT(*) FROM consent_records "
+            "WHERE telegram_user_id <= 0 "
+            "OR purpose NOT IN ('campaign_updates', 'interest_segmentation')"
+        )
+    ).scalar_one()
+    if invalid_legacy_rows:
+        raise RuntimeError(
+            "Cannot migrate the consent ledger: "
+            f"{invalid_legacy_rows} legacy consent row(s) have an invalid user ID "
+            "or unsupported purpose. Review and resolve these rows before retrying; "
+            "the legacy consent_records table has not been modified."
+        )
+
     op.create_table(
         "consent_events",
         sa.Column("id", sa.Integer(), primary_key=True),
