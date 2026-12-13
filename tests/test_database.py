@@ -64,6 +64,7 @@ async def test_database_initialization_applies_and_reapplies_migrations(tmp_path
             "campaigns",
             "invite_links",
             "consent_records",
+            "consent_events",
             "audit_logs",
         }.intersection(tables_after_downgrade)
 
