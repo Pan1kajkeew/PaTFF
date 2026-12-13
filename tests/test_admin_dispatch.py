@@ -102,14 +102,17 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
         ),
         (
             456,
-            "Access denied. Community catalog commands are available to configured administrators only.",
+            "Access denied. Community catalog commands are available to "
+            "configured administrators only.",
         ),
         (
             456,
-            "Access denied. Community catalog commands are available to configured administrators only.",
+            "Access denied. Community catalog commands are available to "
+            "configured administrators only.",
         ),
         (
             456,
-            "Access denied. Community catalog commands are available to configured administrators only.",
+            "Access denied. Community catalog commands are available to "
+            "configured administrators only.",
         ),
     ]
