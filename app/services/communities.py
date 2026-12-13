@@ -51,7 +51,9 @@ def normalize_public_community_url(value: str) -> str:
     if parsed.scheme.lower() not in {"http", "https"} or host not in ALLOWED_TELEGRAM_HOSTS:
         raise CommunityCatalogError("Only public t.me or telegram.me community links are allowed.")
     if parsed.username is not None or parsed.password is not None or port is not None:
-        raise CommunityCatalogError("Credentials and custom ports are not allowed in community URLs.")
+        raise CommunityCatalogError(
+            "Credentials and custom ports are not allowed in community URLs."
+        )
     if parsed.query or parsed.fragment:
         raise CommunityCatalogError("Community URLs must not contain query strings or fragments.")
 
