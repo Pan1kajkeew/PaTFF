@@ -46,6 +46,17 @@ def upgrade() -> None:
     )
 
     with op.batch_alter_table("campaigns") as batch_op:
+        batch_op.alter_column(
+            "updated_at",
+            existing_type=sa.DateTime(timezone=True),
+            nullable=False,
+        )
+        batch_op.alter_column(
+            "status",
+            existing_type=sa.String(length=24),
+            existing_nullable=False,
+            server_default="draft",
+        )
         batch_op.create_check_constraint(
             "ck_campaigns_negative_target_chat",
             "target_chat_id < 0",
@@ -98,6 +109,12 @@ def downgrade() -> None:
         batch_op.drop_constraint("ck_campaigns_status", type_="check")
         batch_op.drop_constraint(
             "ck_campaigns_negative_target_chat", type_="check"
+        )
+        batch_op.alter_column(
+            "status",
+            existing_type=sa.String(length=24),
+            existing_nullable=False,
+            server_default=None,
         )
         batch_op.drop_column("updated_at")
         batch_op.drop_column("destination_verified_by_telegram_id")
