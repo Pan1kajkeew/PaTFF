@@ -8,7 +8,8 @@ from aiogram.enums import ParseMode
 
 from app.config import get_settings
 from app.db import build_engine, initialize_database
-from app.handlers.start import router
+from app.handlers.admin import router as admin_router
+from app.handlers.start import router as start_router
 
 
 async def main() -> None:
@@ -26,7 +27,8 @@ async def main() -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     dispatcher = Dispatcher()
-    dispatcher.include_router(router)
+    dispatcher.include_router(start_router)
+    dispatcher.include_router(admin_router)
 
     try:
         await dispatcher.start_polling(bot)
