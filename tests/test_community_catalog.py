@@ -46,7 +46,7 @@ def test_normalize_public_community_url(value: str, expected: str) -> None:
         "https://t.me/joinchat/privateInviteHash",
         "https://t.me/c/123456/10",
         "https://example.com/publicgroup",
-        "https://t.me/short",
+        "https://t.me/four",
         "https://t.me/examplegroup?start=tracking",
         "https://user:password@t.me/examplegroup",
     ],
@@ -236,3 +236,29 @@ async def test_catalog_model_does_not_store_audience_member_lists(session) -> No
     assert isinstance(community, Community)
     assert not hasattr(community, "members")
     assert not hasattr(community, "member_ids")
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "source_reference",
+    [
+        "http://localhost/source",
+        "https://127.0.0.1/source",
+        "https://192.168.1.10/source",
+        "https://metadata.local/source",
+        "https://service.internal/source",
+    ],
+)
+async def test_create_community_rejects_non_public_provenance_hosts(
+    session,
+    source_reference: str,
+) -> None:
+    with pytest.raises(CommunityCatalogError):
+        await create_community(
+            session,
+            title="Untrusted provenance",
+            public_url="https://t.me/provenancecommunity",
+            community_type="channel",
+            source_reference=source_reference,
+        )
