@@ -20,6 +20,7 @@ async def help_handler(message: Message) -> None:
         "/start — start the bot\n"
         "/help — show this help\n"
         "/health — check service availability\n"
+        "/consent — review or withdraw optional consent\n"
         "/admin — administrator panel"
     )
 
