@@ -249,6 +249,9 @@ async def test_campaign_lifecycle_requires_fresh_check_on_resume_and_archive_is_
             assert campaign.destination_verified_by_telegram_id == 123
             assert campaign.destination_verified_at is not None
 
+            await transition_campaign(session, campaign, new_status="pausing")
+            assert campaign.status == "pausing"
+
             await transition_campaign(session, campaign, new_status="paused")
             assert campaign.status == "paused"
 
@@ -266,6 +269,8 @@ async def test_campaign_lifecycle_requires_fresh_check_on_resume_and_archive_is_
                     verified_at=datetime.now(UTC),
                 ),
             )
+            await transition_campaign(session, campaign, new_status="archiving")
+            assert campaign.status == "archiving"
             await transition_campaign(session, campaign, new_status="archived")
             assert campaign.status == "archived"
             with pytest.raises(CampaignDomainError, match="not allowed"):
