@@ -35,8 +35,8 @@ def normalize_public_community_url(value: str) -> str:
 
     candidate = value.strip()
     if candidate.startswith("@"):
-        candidate = candidate[1:]
-    if "://" not in candidate:
+        candidate = f"https://t.me/{candidate[1:]}"
+    elif "://" not in candidate:
         candidate = f"https://{candidate}"
 
     try:
@@ -123,7 +123,7 @@ async def create_community(
     if not normalized_title or len(normalized_title) > 255:
         raise CommunityCatalogError("Title must contain 1 to 255 characters.")
 
-    normalized_type = community_type.strip().lower()
+    normalized_type = community_type.strip().lower() if isinstance(community_type, str) else ""
     if normalized_type not in ALLOWED_COMMUNITY_TYPES:
         raise CommunityCatalogError("Community type must be channel, group or supergroup.")
 
@@ -222,7 +222,7 @@ async def set_community_verification(
     evidence_url: str | None = None,
 ) -> Community:
     """Apply an explicit verification decision backed by a public evidence URL."""
-    normalized_status = status.strip().lower()
+    normalized_status = status.strip().lower() if isinstance(status, str) else ""
     if normalized_status not in VERIFICATION_STATUSES:
         raise CommunityCatalogError("Verification status must be pending, verified or rejected.")
 
