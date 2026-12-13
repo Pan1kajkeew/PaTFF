@@ -94,14 +94,30 @@ class Campaign(Base):
 
 class InviteLink(Base):
     __tablename__ = "invite_links"
+    __table_args__ = (
+        CheckConstraint(
+            "created_by_telegram_id IS NULL OR created_by_telegram_id > 0",
+            name="ck_invite_links_positive_creator",
+        ),
+        CheckConstraint(
+            "length(name) BETWEEN 1 AND 32",
+            name="ck_invite_links_name_length",
+        ),
+        Index(
+            "ix_invite_links_campaign_created_at",
+            "campaign_id",
+            "created_at",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id"), nullable=False)
     invite_url: Mapped[str] = mapped_column(String(512), nullable=False, unique=True)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
-    creates_join_request: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    creates_join_request: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     expire_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by_telegram_id: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
