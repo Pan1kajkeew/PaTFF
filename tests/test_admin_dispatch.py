@@ -30,6 +30,7 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
         update_id: int,
         chat_id: int,
         sender: User | None,
+        text: str = "/admin",
     ) -> Update:
         return Update(
             update_id=update_id,
@@ -38,7 +39,7 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
                 date=datetime.now(UTC),
                 chat=Chat(id=chat_id, type="private"),
                 from_user=sender,
-                text="/admin",
+                text=text,
             ),
         )
 
@@ -54,6 +55,24 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             User(id=456, is_bot=False, first_name="Non-admin"),
         ),
         build_update(3, 789, None),
+        build_update(
+            4,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/community_add channel | @deniedchannel | Unauthorized attempt",
+        ),
+        build_update(
+            5,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/community_list",
+        ),
+        build_update(
+            6,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/community_verify 1 verified https://directory.example/proof",
+        ),
     ]
 
     try:
@@ -66,7 +85,12 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
         (
             123,
             "Admin access confirmed.\n"
-            "V1 infrastructure is active; discovery and campaign controls are not enabled yet.",
+            "V1 infrastructure is active; discovery and campaign controls are not enabled yet.\n"
+            "Available catalog commands:\n"
+            "/community_add — add public community metadata\n"
+            "/community_list — browse catalog records\n"
+            "/community_verify — review a catalog record\n"
+            "No member lists or unsolicited messaging are collected or sent.",
         ),
         (
             456,
@@ -75,5 +99,17 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
         (
             789,
             "Access denied. This command is available to configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Community catalog commands are available to configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Community catalog commands are available to configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Community catalog commands are available to configured administrators only.",
         ),
     ]
