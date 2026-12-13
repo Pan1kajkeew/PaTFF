@@ -1,7 +1,7 @@
 """Administrative commands for infrastructure and the public community catalog."""
 
-import logging
 from html import escape
+import logging
 
 from aiogram import Bot, Router
 from aiogram.filters import Command
@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.filters.admin import AdminFilter
-from app.models import AuditLog, Campaign, Community
+from app.models import AuditLog, Community
 from app.services.campaigns import (
     CAMPAIGN_STATUSES,
     CampaignDomainError,
@@ -42,7 +42,8 @@ CATALOG_STATUSES = frozenset({"pending", "verified", "rejected"})
 async def admin_panel(message: Message) -> None:
     await message.answer(
         "Admin access confirmed.\n"
-        "V1 infrastructure is active; campaign management is metadata-only and does not send messages.\n"
+        "V1 infrastructure is active; campaign management is metadata-only "
+        "and does not send messages.\n"
         "Available catalog commands:\n"
         "/community_add — add public community metadata\n"
         "/community_list — browse catalog records\n"
