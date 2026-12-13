@@ -38,12 +38,12 @@ class Community(Base):
     source: Mapped[str] = mapped_column(String(100), nullable=False, default="manual")
     source_reference: Mapped[str | None] = mapped_column(String(512))
     verification_status: Mapped[str] = mapped_column(
-        String(24), nullable=False, default="pending"
+        String(24), nullable=False, default="pending", server_default="pending"
     )
     verification_evidence_url: Mapped[str | None] = mapped_column(String(512))
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
