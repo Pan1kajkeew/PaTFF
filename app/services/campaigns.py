@@ -1,7 +1,7 @@
 """Campaign lifecycle domain rules and target-chat permission verification."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Campaign
 
 CAMPAIGN_STATUSES = frozenset({"draft", "active", "paused", "archived"})
+DESTINATION_PROOF_MAX_AGE = timedelta(minutes=5)
 CAMPAIGN_TRANSITIONS = {
     "draft": frozenset({"active", "archived"}),
     "active": frozenset({"paused", "archived"}),
@@ -199,6 +200,11 @@ async def transition_campaign(
             or destination_proof.verified_at.utcoffset() is None
         ):
             raise CampaignDomainError("Destination permission proof must have a timezone-aware timestamp.")
+        proof_age = datetime.now(UTC) - destination_proof.verified_at.astimezone(UTC)
+        if proof_age < timedelta(0) or proof_age > DESTINATION_PROOF_MAX_AGE:
+            raise CampaignDomainError(
+                "Destination permission proof is expired; repeat the Telegram permission check."
+            )
         campaign.destination_verified_at = destination_proof.verified_at
         campaign.destination_verified_by_telegram_id = destination_proof.actor_telegram_id
     elif destination_proof is not None:
