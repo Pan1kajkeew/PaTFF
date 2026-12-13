@@ -1,0 +1,87 @@
+name: Telegram Bot Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  telegram-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Validate secrets and Telegram API access
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
+        run: |
+          python - <<'PY'
+          import asyncio
+          import os
+          import sys
+
+          from aiogram import Bot
+
+          token = os.environ.get("BOT_TOKEN", "").strip()
+          raw_admin_ids = os.environ.get("ADMIN_IDS", "").strip()
+
+          if not token:
+              print("FAIL: repository secret BOT_TOKEN is missing or empty.")
+              sys.exit(1)
+
+          if not raw_admin_ids:
+              print("FAIL: repository secret ADMIN_IDS is missing or empty.")
+              sys.exit(1)
+
+          try:
+              admin_ids = {
+                  int(value.strip())
+                  for value in raw_admin_ids.split(",")
+                  if value.strip()
+              }
+          except ValueError:
+              print("FAIL: ADMIN_IDS must contain comma-separated numeric Telegram user IDs.")
+              sys.exit(1)
+
+          if not admin_ids or any(value <= 0 for value in admin_ids):
+              print("FAIL: ADMIN_IDS must contain positive numeric Telegram user IDs.")
+              sys.exit(1)
+
+          async def main() -> None:
+              bot = None
+              try:
+                  bot = Bot(token=token)
+                  me = await bot.get_me()
+                  print("PASS: Telegram Bot API accepted BOT_TOKEN.")
+                  print(f"Bot identity: @{me.username}" if me.username else "Bot identity verified.")
+                  print(f"PASS: ADMIN_IDS contains {len(admin_ids)} valid numeric ID(s).")
+              except Exception as exc:
+                  print(
+                      "FAIL: Telegram API validation failed "
+                      f"({type(exc).__name__}). Check BOT_TOKEN and bot availability."
+                  )
+                  sys.exit(1)
+              finally:
+                  if bot is not None:
+                      await bot.session.close()
+
+          asyncio.run(main())
+          PY
