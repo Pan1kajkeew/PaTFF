@@ -10,12 +10,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Campaign
 
-CAMPAIGN_STATUSES = frozenset({"draft", "active", "paused", "archived"})
+CAMPAIGN_STATUSES = frozenset(
+    {"draft", "active", "pausing", "paused", "archiving", "archived"}
+)
 DESTINATION_PROOF_MAX_AGE = timedelta(minutes=5)
 CAMPAIGN_TRANSITIONS = {
-    "draft": frozenset({"active", "archived"}),
-    "active": frozenset({"paused", "archived"}),
-    "paused": frozenset({"active", "archived"}),
+    "draft": frozenset({"active", "archiving"}),
+    "active": frozenset({"pausing", "archiving"}),
+    "pausing": frozenset({"paused", "archiving"}),
+    "paused": frozenset({"active", "archiving"}),
+    "archiving": frozenset({"archived"}),
     "archived": frozenset(),
 }
 
