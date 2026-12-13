@@ -17,7 +17,8 @@ def parse_admin_ids(raw: str) -> frozenset[int]:
     try:
         admin_ids = frozenset(int(value) for value in parts)
     except ValueError as exc:
-        raise ValueError("ADMIN_IDS must contain comma-separated numeric Telegram user IDs.") from exc
+        message = "ADMIN_IDS must contain comma-separated numeric Telegram user IDs."
+        raise ValueError(message) from exc
 
     if any(admin_id <= 0 for admin_id in admin_ids):
         raise ValueError("ADMIN_IDS values must be positive integers.")
