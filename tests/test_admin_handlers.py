@@ -15,7 +15,9 @@ async def test_admin_panel_returns_confirmation_to_authorized_handler() -> None:
     message.answer.assert_awaited_once()
     response = message.answer.await_args.args[0]
     assert "Admin access confirmed." in response
-    assert "not enabled yet" in response
+    assert "campaign management is metadata-only" in response
+    assert "/campaign_create" in response
+    assert "does not send messages" in response
 
 
 @pytest.mark.asyncio
