@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 from alembic import command
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from app.db import _migration_config, build_engine, initialize_database
 
@@ -97,9 +97,7 @@ async def test_campaign_lifecycle_migration_rejects_unverified_legacy_active_row
             columns = await connection.run_sync(
                 lambda sync_connection: {
                     column["name"]
-                    for column in __import__("sqlalchemy").inspect(
-                        sync_connection
-                    ).get_columns("campaigns")
+                    for column in inspect(sync_connection).get_columns("campaigns")
                 }
             )
 
