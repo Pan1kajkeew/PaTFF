@@ -1,8 +1,8 @@
 """Domain services for the privacy-first public community catalog."""
 
-from datetime import UTC, datetime
 import ipaddress
 import re
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
