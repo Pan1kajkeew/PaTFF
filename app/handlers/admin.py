@@ -1,7 +1,7 @@
 """Administrative commands for infrastructure and the public community catalog."""
 
-from html import escape
 import logging
+from html import escape
 
 from aiogram import Bot, Router
 from aiogram.filters import Command
