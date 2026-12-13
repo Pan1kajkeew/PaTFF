@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -83,6 +84,38 @@ class ConsentRecord(Base):
     notice_version: Mapped[str] = mapped_column(String(40), nullable=False)
     consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ConsentEvent(Base):
+    """Append-only record of one user's purpose-specific consent action."""
+
+    __tablename__ = "consent_events"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN ('granted', 'revoked')",
+            name="ck_consent_events_event_type",
+        ),
+        CheckConstraint(
+            "telegram_user_id > 0",
+            name="ck_consent_events_positive_user_id",
+        ),
+        Index(
+            "ix_consent_events_user_purpose_id",
+            "telegram_user_id",
+            "purpose",
+            "id",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    purpose: Mapped[str] = mapped_column(String(120), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    notice_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    source: Mapped[str] = mapped_column(String(40), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
 
 
 class AuditLog(Base):
