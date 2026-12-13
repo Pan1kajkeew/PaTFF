@@ -18,5 +18,8 @@ def build_engine(database_url: str) -> AsyncEngine:
 
 
 async def initialize_database(engine: AsyncEngine) -> None:
+    # Import models before create_all so all declarative tables are registered.
+    from app import models  # noqa: F401
+
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
