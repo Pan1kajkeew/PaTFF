@@ -95,6 +95,14 @@ class ConsentEvent(Base):
             "event_type IN ('granted', 'revoked')",
             name="ck_consent_events_event_type",
         ),
+        CheckConstraint(
+            "telegram_user_id > 0",
+            name="ck_consent_events_positive_user_id",
+        ),
+        CheckConstraint(
+            "purpose IN ('campaign_updates', 'interest_segmentation')",
+            name="ck_consent_events_supported_purpose",
+        ),
         Index(
             "ix_consent_events_user_purpose_id",
             "telegram_user_id",
