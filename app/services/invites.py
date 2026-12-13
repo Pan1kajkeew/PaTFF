@@ -46,8 +46,12 @@ def invite_link_status(
     current_time = now or datetime.now(UTC)
     if invite_link.revoked_at is not None:
         return "revoked"
-    if invite_link.expire_at is not None and invite_link.expire_at <= current_time:
-        return "expired"
+    if invite_link.expire_at is not None:
+        expiry = invite_link.expire_at
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=UTC)
+        if expiry <= current_time:
+            return "expired"
     return "active"
 
 
@@ -153,6 +157,21 @@ async def create_campaign_invite_link(
             "Telegram returned an invalid invite-link response for campaign %s",
             campaign_id,
         )
+        if isinstance(invite_url, str) and invite_url:
+            try:
+                revoked_response = await bot.revoke_chat_invite_link(
+                    chat_id=target_chat_id,
+                    invite_link=invite_url,
+                )
+                if not getattr(revoked_response, "is_revoked", False):
+                    raise InviteLinkDomainError(
+                        "Telegram returned an invalid link and revocation was not confirmed."
+                    )
+            except (TelegramAPIError, InviteLinkDomainError) as exc:
+                logger.exception("Could not revoke an invalid invite-link response")
+                raise InviteLinkDomainError(
+                    "Telegram returned an invalid link; check the target chat's invite links."
+                ) from exc
         raise InviteLinkDomainError(
             "Telegram returned an invalid invite-link response. "
             "Check the target chat's invite links."
@@ -165,25 +184,38 @@ async def create_campaign_invite_link(
     )
     if actual_join_request_mode is not creates_join_request:
         try:
-            await bot.revoke_chat_invite_link(
+            revoked_response = await bot.revoke_chat_invite_link(
                 chat_id=target_chat_id,
                 invite_link=invite_url,
             )
-        except TelegramAPIError:
+            if not getattr(revoked_response, "is_revoked", False):
+                raise InviteLinkDomainError(
+                    "Telegram did not confirm revocation of the unexpected invite link."
+                )
+        except (TelegramAPIError, InviteLinkDomainError) as exc:
             logger.exception(
                 "Could not revoke an invite link after Telegram returned "
                 "unexpected join-request mode"
             )
+            raise InviteLinkDomainError(
+                "Telegram returned an unexpected invite-link mode and revocation "
+                "could not be confirmed."
+            ) from exc
         raise InviteLinkDomainError(
             "Telegram returned an invite link with an unexpected join-request mode."
         )
 
     remote_expiry = getattr(telegram_link, "expire_date", None)
-    actual_expiry = (
-        datetime.fromtimestamp(remote_expiry, UTC)
-        if isinstance(remote_expiry, int) and not isinstance(remote_expiry, bool)
-        else requested_expiry
-    )
+    if isinstance(remote_expiry, datetime):
+        actual_expiry = (
+            remote_expiry
+            if remote_expiry.tzinfo is not None
+            else remote_expiry.replace(tzinfo=UTC)
+        )
+    elif isinstance(remote_expiry, int) and not isinstance(remote_expiry, bool):
+        actual_expiry = datetime.fromtimestamp(remote_expiry, UTC)
+    else:
+        actual_expiry = requested_expiry
 
     try:
         async with session_factory() as session:
@@ -380,7 +412,7 @@ async def revoke_open_campaign_invite_links(
         links = list(
             (
                 await session.scalars(
-                    select(InviteLink.id)
+                    select(InviteLink)
                     .where(
                         InviteLink.campaign_id == campaign_id,
                         InviteLink.revoked_at.is_(None),
@@ -392,13 +424,11 @@ async def revoke_open_campaign_invite_links(
         campaign = await session.get(Campaign, campaign_id)
         if campaign is None:
             raise InviteLinkDomainError("Campaign not found.")
-        active_links = []
-        for link_id in links:
-            link = await session.get(InviteLink, link_id)
-            if link is not None and (
-                link.expire_at is None or link.expire_at > now
-            ):
-                active_links.append(link_id)
+        active_links = [
+            link.id
+            for link in links
+            if invite_link_status(link, now=now) == "active"
+        ]
 
     revoked_count = 0
     for link_id in active_links:
