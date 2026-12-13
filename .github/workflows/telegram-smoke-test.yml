@@ -66,17 +66,22 @@ jobs:
               sys.exit(1)
 
           async def main() -> None:
-              bot = Bot(token=token)
+              bot = None
               try:
+                  bot = Bot(token=token)
                   me = await bot.get_me()
                   print("PASS: Telegram Bot API accepted BOT_TOKEN.")
                   print(f"Bot identity: @{me.username}" if me.username else "Bot identity verified.")
                   print(f"PASS: ADMIN_IDS contains {len(admin_ids)} valid numeric ID(s).")
-              except Exception:
-                  print("FAIL: Telegram API validation failed. Check BOT_TOKEN and bot availability.")
+              except Exception as exc:
+                  print(
+                      "FAIL: Telegram API validation failed "
+                      f"({type(exc).__name__}). Check BOT_TOKEN and bot availability."
+                  )
                   sys.exit(1)
               finally:
-                  await bot.session.close()
+                  if bot is not None:
+                      await bot.session.close()
 
           asyncio.run(main())
           PY
