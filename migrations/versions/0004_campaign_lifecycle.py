@@ -83,21 +83,19 @@ def upgrade() -> None:
     op.execute(
         "UPDATE campaigns SET updated_at = created_at WHERE updated_at IS NULL"
     )
-    op.create_check_constraint(
-        "ck_campaigns_nonzero_target_chat",
-        "campaigns",
-        "target_chat_id <> 0",
-    )
-    op.create_check_constraint(
-        "ck_campaigns_lifecycle_status",
-        "campaigns",
-        "status IN ('draft', 'reviewed', 'paused', 'archived')",
-    )
-    op.create_check_constraint(
-        "ck_campaigns_supported_purpose",
-        "campaigns",
-        "purpose = 'campaign_updates'",
-    )
+    with op.batch_alter_table("campaigns") as batch_op:
+        batch_op.create_check_constraint(
+            "ck_campaigns_nonzero_target_chat",
+            "target_chat_id <> 0",
+        )
+        batch_op.create_check_constraint(
+            "ck_campaigns_lifecycle_status",
+            "status IN ('draft', 'reviewed', 'paused', 'archived')",
+        )
+        batch_op.create_check_constraint(
+            "ck_campaigns_supported_purpose",
+            "purpose = 'campaign_updates'",
+        )
     op.create_index(
         "ix_campaigns_status_created_at",
         "campaigns",
@@ -107,35 +105,37 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
-    link_count = bind.execute(
-        sa.text("SELECT COUNT(*) FROM invite_links")
+    campaign_count = bind.execute(
+        sa.text("SELECT COUNT(*) FROM campaigns")
     ).scalar_one()
-    if link_count:
+    if campaign_count:
         raise RuntimeError(
-            "Cannot downgrade campaign lifecycle while invite links exist; "
-            "preserve campaign attribution history and use a forward migration."
+            "Cannot downgrade campaign lifecycle while campaign records exist; "
+            "the migration adds review and destination-verification history. "
+            "Preserve those records and use a forward migration."
         )
 
     op.drop_index("ix_campaigns_status_created_at", table_name="campaigns")
-    op.drop_constraint(
-        "ck_campaigns_supported_purpose", "campaigns", type_="check"
-    )
-    op.drop_constraint("ck_campaigns_lifecycle_status", "campaigns", type_="check")
-    op.drop_constraint(
-        "ck_campaigns_nonzero_target_chat", "campaigns", type_="check"
-    )
-    for column in (
-        "updated_at",
-        "archived_at",
-        "paused_at",
-        "reviewed_by_telegram_id",
-        "reviewed_at",
-        "destination_verified_by_telegram_id",
-        "destination_verified_at",
-        "destination_username",
-        "destination_type",
-        "destination_title",
-        "created_by_telegram_id",
-        "purpose",
-    ):
-        op.drop_column("campaigns", column)
+    with op.batch_alter_table("campaigns") as batch_op:
+        batch_op.drop_constraint(
+            "ck_campaigns_supported_purpose", type_="check"
+        )
+        batch_op.drop_constraint("ck_campaigns_lifecycle_status", type_="check")
+        batch_op.drop_constraint(
+            "ck_campaigns_nonzero_target_chat", type_="check"
+        )
+        for column in (
+            "updated_at",
+            "archived_at",
+            "paused_at",
+            "reviewed_by_telegram_id",
+            "reviewed_at",
+            "destination_verified_by_telegram_id",
+            "destination_verified_at",
+            "destination_username",
+            "destination_type",
+            "destination_title",
+            "created_by_telegram_id",
+            "purpose",
+        ):
+            batch_op.drop_column(column)
