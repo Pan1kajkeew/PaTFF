@@ -15,25 +15,57 @@ Telegram Audience Manager is a consent-first toolkit for discovering public Tele
 
 **V1 — Core Infrastructure (in progress)**
 
-Initial repository scaffold, configuration, bot entry point, async database bootstrap, tests, and CI are being established.
+The repository contains the initial aiogram bot, admin access filter, async SQLAlchemy database bootstrap, configuration, tests and CI.
 
-## Quick start
+## Configure the bot locally
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) using `/newbot`.
+2. Copy the bot token from BotFather.
+3. Obtain your numeric Telegram user ID (for example, ask [@userinfobot](https://t.me/userinfobot)). **A phone number is not a Telegram user ID and cannot be used for admin authorization.**
+4. Copy `.env.example` to a local file named `.env`.
+5. Put the token in `BOT_TOKEN` and your numeric Telegram ID in `ADMIN_IDS`.
+6. Install and run the project as described below.
+
+Example local `.env`:
+
+```dotenv
+BOT_TOKEN=123456789:replace_with_real_botfather_token
+ADMIN_IDS=123456789
+DATABASE_URL=sqlite+aiosqlite:///./data/audience_manager.db
+LOG_LEVEL=INFO
+```
+
+The values above are placeholders, not working credentials.
+
+### Important: this repository is public
+
+- **Never paste the real bot token into GitHub files, commits, issues, pull requests or chat messages.**
+- Keep the real `.env` file only on the machine where the bot runs. It is excluded by `.gitignore`.
+- If a token is ever committed or shared, revoke it immediately through @BotFather and generate a new one.
+- GitHub Actions does not need the production bot token for the current unit-test workflow. If a future workflow genuinely needs a secret, use repository Settings → Secrets and variables → Actions.
+
+## Local installation
 
 1. Use Python 3.12+.
-2. Create a virtual environment and install the project:
+2. Create and activate a virtual environment:
 
    `python -m venv .venv`
    `source .venv/bin/activate`
+
+3. Install:
+
    `pip install -e ".[dev]"`
 
-3. Copy `.env.example` to `.env` and set `BOT_TOKEN`.
-4. Run:
+4. Copy `.env.example` to `.env` and fill in the local values.
+5. Run:
 
    `python -m app.main`
 
-5. Run tests:
+6. Run tests:
 
    `pytest -q`
+
+On Windows, activate the virtual environment with `.venv\\Scripts\\activate`.
 
 Never commit `.env`, Telegram session files, tokens, or database files.
 
@@ -41,7 +73,7 @@ Never commit `.env`, Telegram session files, tokens, or database files.
 
 - `app/` — application code
 - `tests/` — automated tests
-- `docs/` — architecture, API capability and security decisions
+- `docs/` — architecture, API capability, security and setup decisions
 - `.github/workflows/` — CI
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/API_CAPABILITIES.md](docs/API_CAPABILITIES.md).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/API_CAPABILITIES.md](docs/API_CAPABILITIES.md), and [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md).
