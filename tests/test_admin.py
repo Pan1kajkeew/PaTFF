@@ -1,0 +1,78 @@
+"""Authorization tests for administrator-only Telegram commands."""
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.config import Settings
+from app.filters.admin import AdminFilter
+from app.handlers.admin import admin_denied, admin_panel
+
+
+@pytest.mark.asyncio
+async def test_admin_filter_accepts_configured_numeric_user_id(monkeypatch) -> None:
+    settings = Settings(bot_token="test-token", admin_ids="101, 202")
+    monkeypatch.setattr("app.filters.admin.get_settings", lambda: settings)
+
+    allowed = await AdminFilter()(SimpleNamespace(from_user=SimpleNamespace(id=202)))
+
+    assert allowed is True
+
+
+@pytest.mark.asyncio
+async def test_admin_filter_rejects_unconfigured_user_id(monkeypatch) -> None:
+    settings = Settings(bot_token="test-token", admin_ids="101")
+    monkeypatch.setattr("app.filters.admin.get_settings", lambda: settings)
+
+    allowed = await AdminFilter()(SimpleNamespace(from_user=SimpleNamespace(id=202)))
+
+    assert allowed is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "event",
+    [
+        SimpleNamespace(from_user=None),
+        SimpleNamespace(),
+    ],
+)
+async def test_admin_filter_rejects_event_without_sender(event, monkeypatch) -> None:
+    settings = Settings(bot_token="test-token", admin_ids="101")
+    monkeypatch.setattr("app.filters.admin.get_settings", lambda: settings)
+
+    assert await AdminFilter()(event) is False
+
+
+@pytest.mark.asyncio
+async def test_admin_filter_fails_closed_when_admin_list_is_empty(monkeypatch) -> None:
+    settings = Settings(bot_token="test-token", admin_ids="")
+    monkeypatch.setattr("app.filters.admin.get_settings", lambda: settings)
+
+    allowed = await AdminFilter()(SimpleNamespace(from_user=SimpleNamespace(id=101)))
+
+    assert allowed is False
+
+
+@pytest.mark.asyncio
+async def test_admin_panel_discloses_only_enabled_infrastructure_scope() -> None:
+    message = SimpleNamespace(answer=AsyncMock())
+
+    await admin_panel(message)
+
+    message.answer.assert_awaited_once_with(
+        "Admin access confirmed.\n"
+        "V1 infrastructure is active; discovery and campaign controls are not enabled yet."
+    )
+
+
+@pytest.mark.asyncio
+async def test_admin_denied_returns_access_denied_message() -> None:
+    message = SimpleNamespace(answer=AsyncMock())
+
+    await admin_denied(message)
+
+    message.answer.assert_awaited_once_with(
+        "Access denied. This command is available to configured administrators only."
+    )
