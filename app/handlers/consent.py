@@ -143,7 +143,7 @@ async def consent_notice_handler(
 ) -> None:
     if await _deny_non_private_callback(callback):
         return
-    purpose = callback_data.purpose
+    purpose = callback_data.purpose.strip().lower()
     expected_version = CONSENT_NOTICE_VERSIONS.get(purpose)
     notice = CONSENT_NOTICE_TEXT.get(purpose)
     label = CONSENT_PURPOSE_LABELS.get(purpose)
@@ -195,6 +195,7 @@ async def consent_grant_handler(
         await callback.answer("A Telegram user account is required.", show_alert=True)
         return
 
+    purpose = callback_data.purpose.strip().lower()
     session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
     try:
         async with session_factory() as session:
@@ -202,12 +203,12 @@ async def consent_grant_handler(
                 was_active = await has_active_consent(
                     session,
                     telegram_user_id=user.id,
-                    purpose=callback_data.purpose,
+                    purpose=purpose,
                 )
                 event = await grant_consent(
                     session,
                     telegram_user_id=user.id,
-                    purpose=callback_data.purpose,
+                    purpose=purpose,
                     notice_version=callback_data.version,
                 )
     except ConsentDomainError as exc:
@@ -221,7 +222,7 @@ async def consent_grant_handler(
         )
         return
 
-    label = CONSENT_PURPOSE_LABELS[callback_data.purpose]
+    label = CONSENT_PURPOSE_LABELS[purpose]
     await callback.answer("Consent is active.")
     if was_active:
         response = f"{label} consent is already active. No duplicate event was created."
@@ -243,6 +244,7 @@ async def consent_revoke_handler(
         await callback.answer("A Telegram user account is required.", show_alert=True)
         return
 
+    purpose = callback_data.purpose.strip().lower()
     session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
     try:
         async with session_factory() as session:
@@ -250,7 +252,7 @@ async def consent_revoke_handler(
                 event = await revoke_consent(
                     session,
                     telegram_user_id=user.id,
-                    purpose=callback_data.purpose,
+                    purpose=purpose,
                 )
     except ConsentDomainError as exc:
         await callback.answer(str(exc), show_alert=True)
@@ -263,7 +265,7 @@ async def consent_revoke_handler(
         )
         return
 
-    label = CONSENT_PURPOSE_LABELS[callback_data.purpose]
+    label = CONSENT_PURPOSE_LABELS[purpose]
     if event is None:
         response = f"No active {label.lower()} consent was found."
     else:
