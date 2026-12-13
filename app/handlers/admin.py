@@ -12,12 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.filters.admin import AdminFilter
 from app.models import AuditLog, Campaign, Community
-from app.services.communities import (
-    CommunityCatalogError,
-    create_community,
-    list_communities,
-    set_community_verification,
-)
 from app.services.campaigns import (
     CAMPAIGN_STATUSES,
     CampaignDomainError,
@@ -27,6 +21,12 @@ from app.services.campaigns import (
     transition_campaign,
     verify_campaign_destination,
 )
+from app.services.communities import (
+    CommunityCatalogError,
+    create_community,
+    list_communities,
+    set_community_verification,
+)
 
 
 router = Router(name="admin")
@@ -35,10 +35,7 @@ CATALOG_PAGE_SIZE = 10
 MAX_CATALOG_MESSAGE_LENGTH = 3500
 CAMPAIGN_PAGE_SIZE = 10
 MAX_CAMPAIGN_MESSAGE_LENGTH = 3500
-CAMPAIGN_STATUSES = frozenset({"draft", "active", "paused", "archived"})
 CATALOG_STATUSES = frozenset({"pending", "verified", "rejected"})
-CAMPAIGN_PAGE_SIZE = 10
-CAMPAIGN_ACTIVE_STATUSES = frozenset({"active", "paused", "archived"})
 
 
 @router.message(Command("admin"), AdminFilter())
