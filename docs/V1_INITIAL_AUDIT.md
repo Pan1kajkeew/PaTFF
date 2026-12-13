@@ -1,4 +1,4 @@
-# V1 Engineering Audit — Core Infrastructure, Public Catalog and Consent
+# V1 Engineering Audit — Core Infrastructure, Public Catalog, Consent and Campaign Lifecycle
 
 **Audit date:** 2026-12-14  
 **Repository:** Pan1kajkeew/PaTFF  
@@ -8,7 +8,7 @@
 **Verified CI on that exact code HEAD:** push run 49169506825; pull-request run 49169511244  
 **Result:** PASS — Python 3.12 compile, Ruff, and **143 pytest tests** passed. The Telegram smoke job was skipped; incoming updates and sustained polling are not verified.
 
-The consent ledger contract is also documented in docs/CONSENT_LEDGER.md. The latest README and consent documentation commit was verified by run 49150550447 on the exact branch HEAD.
+The consent ledger contract remains documented in docs/CONSENT_LEDGER.md. README and architecture documentation now describe the campaign lifecycle separately from the still-disabled delivery path.
 
 ## Scope reviewed
 
