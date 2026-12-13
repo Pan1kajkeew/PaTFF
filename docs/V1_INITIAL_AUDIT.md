@@ -1,69 +1,70 @@
-# V1 Initial Engineering Audit
+# V1 Engineering Audit — Core Infrastructure and Public Community Catalog
 
-**Repository:** `Pan1kajkeew/PaTFF`  
-**Branch:** `feature/v1-core-infrastructure`  
-**Initial audit baseline:** `d7065e2e9dcd378f8a98e6e44e3f85f66432ed2d`  
-**Verified implementation SHA:** `e3d73949d6b16e1bd208b67168459415ef5ee04b`  
-**Verification run:** `49146830993`  
-**Status:** CI and Telegram Bot API smoke test passed on the verified implementation SHA.
+**Repository:** Pan1kajkeew/PaTFF  
+**Branch:** feature/v1-core-infrastructure  
+**Pull request:** #1 — V1 core infrastructure  
+**Latest verified HEAD:** a3f8d9b243ac9c57e31c167425d4f9b45ec12276  
+**Latest CI run:** 49148662759  
+**Current result:** PASS — compileall, Ruff and 94 pytest tests passed on the exact HEAD.
 
 ## Scope reviewed
 
-- Application entry point and router registration
-- Pydantic settings and admin ID parsing
-- Async SQLAlchemy engine/bootstrap
-- ORM models
-- Admin, start and general command handlers
-- Unit tests
-- GitHub Actions CI and Telegram smoke workflow
-- Dependency metadata, Alembic migration environment and secret exclusions
+- Application startup, aiogram router registration and lifecycle cleanup
+- Pydantic settings and numeric administrator ID validation
+- Async SQLAlchemy engine, SQLite pragmas and Alembic migrations
+- Community ORM model and provenance/verification schema
+- Admin filter, admin command handlers and dispatcher-level routing test
+- Public community catalog service, URL normalization, filtering and pagination
+- Unit/integration tests and GitHub Actions workflow
 
-## Confirmed findings and remediation
+## Implemented and verified
 
-| Area | Finding | Remediation / current status |
+| Area | Implementation | Evidence / result |
 |---|---|---|
-| Async SQLAlchemy dependency | Baseline CI failed during test collection because `greenlet` was missing. | Changed to `sqlalchemy[asyncio]>=2.0,<3`. CI run `49146372276` passed on commit `7458d8c`. |
-| Admin ID validation | Malformed IDs could be accepted during settings construction and fail only when accessed later. | Added Pydantic field validation, strict comma-separated positive integer parsing, and invalid-input tests. |
-| Database migrations | Initial bootstrap used `Base.metadata.create_all()`, with no versioned schema history. | Added Alembic configuration, async migration environment, initial schema migration `0001_initial`, and startup migration execution. New migration test verifies schema and revision. Latest CI verification pending. |
-| Startup cleanup | Database initialization occurred before the cleanup `try/finally`, potentially leaving the engine undisposed on startup failure. | Moved initialization inside the cleanup boundary and made Bot session cleanup conditional. |
-| Command coverage | Initial implementation exposed only `/start` and `/admin`. | Added `/help`, database-backed `/health`, and unknown-command handling. Added handler tests. |
-| Model invariants | Initial models contain limited state validation and no explicit domain transition services. | Recorded as next-stage domain work; do not treat campaign/consent lifecycle as production-ready. |
-| Consent history | A unique constraint exists for user and purpose, with consent and revocation timestamps on one row. | Append-only consent event/history semantics remain a design requirement before implementing consent workflows. |
-| Community metadata | Current model has basic URL/title/type/source and creation timestamp only. | Verification state, provenance evidence, and update timestamps remain future catalog work. |
-| Telegram integration | Smoke workflow calls `getMe`, but has not yet been executed against repository secrets. | Actual token validity and secret availability remain unconfirmed. |
+| Async SQLAlchemy | Declared the asyncio extra so the required greenlet dependency is installed. | CI passed after the dependency correction. |
+| Admin configuration | Positive numeric Telegram IDs are parsed strictly at Settings construction; malformed entries fail closed. | Configuration and filter tests pass. Empty allowlist denies everyone. |
+| Admin authorization | /admin checks the sender's numeric Telegram ID; missing sender and non-admin users are denied. | Dispatcher-level route tests cover authorized, unauthorized and sender-less messages. This is not a live Telegram message test. |
+| Database lifecycle | Async engine, startup Alembic upgrade and finally cleanup for Bot session/engine. | Database and handler tests pass. |
+| SQLite reliability | Foreign keys enabled, 5-second busy timeout, FULL synchronous mode and WAL for file-backed databases. | Database tests verify foreign-key activation and migrations. |
+| Migration history | Added Alembic initial schema and a second migration for community provenance and verification metadata. | Tests cover repeat upgrade, downgrade/re-upgrade, schema revision and old-record preservation. |
+| Community catalog | Stores public title/URL/type, language/category/description and source provenance. URLs normalize to canonical HTTPS t.me links. | Catalog tests cover valid aliases, malformed/private links, duplicate URLs and invalid domain values. |
+| Verification lifecycle | New records start as pending; verified/rejected decisions require public evidence. Reopening a decision moves to pending and clears the previous evidence/timestamp. | Transition and evidence-validation tests pass. |
+| Catalog query | Stable pagination and filters for community type, verification status, category and language. | Pagination/filter tests pass. |
+| CI coverage | Compile and Ruff checks now include migrations/, not only app/ and tests/. | Latest exact-HEAD CI run completed successfully. |
+
+## Privacy and business-rule boundaries
+
+The catalog stores public community metadata only. It does not expose or store third-party member lists, personal profiles, phone numbers, inferred demographics or hidden audience attributes. Private invite hashes and private chat/message paths are not accepted as public catalog URLs. Creating a catalog record does not contact the community or its users.
+
+A catalog record is not a consent record. Public community discovery does not grant permission to message, invite or segment individual Telegram users. Campaign targeting remains opt-in and must be backed by purpose-specific consent.
 
 ## CI evidence
 
-- Baseline `d7065e2`, run `49145355375`: compile and Ruff passed; pytest collection failed because SQLAlchemy asyncio could not import `greenlet`.
-- Dependency correction `7458d8c`, run `49146372276`: CI completed successfully.
-- Later configuration-validation test commit `611e307`, run `49146501459`: Ruff failed on one 102-character line in `app/config.py`. The line was wrapped in commit `4235efc`.
-- Current source includes Alembic migrations and additional command handlers. The CI run for the latest reviewed branch head must pass before these additions are accepted.
+Latest verified HEAD: a3f8d9b243ac9c57e31c167425d4f9b45ec12276.
 
-## Security and privacy review
+- Run 49148662759: overall success.
+- Python 3.12 compile step: success.
+- Ruff lint step, including migrations: success.
+- Pytest: 94 passed in 2.15s.
+- Optional Telegram smoke job: skipped for this commit because it did not carry the [telegram-smoke] marker.
 
-- `.gitignore` excludes `.env`, local database files and Telegram session files.
-- Workflow YAML references GitHub Secrets rather than embedding credentials.
-- No member-list scraping or unsolicited messaging is part of the current implementation.
-- The previously exposed bot token must remain revoked; only a newly rotated token may be used.
-- GitHub repository secret values are not readable through the GitHub API and must not be copied into source files or logs.
+A separate Telegram Bot API smoke test previously passed on implementation SHA e3d73949d6b16e1bd208b67168459415ef5ee04b, run 49146830993. It confirmed the configured token was accepted by getMe and the admin ID setting had valid numeric syntax. It did not exercise a live /admin update or prove continuous polling.
 
-## Current acceptance status
+## Remaining acceptance work
 
-- [x] Initial repository and source review
-- [x] Confirmed root cause of initial CI test-collection failure
-- [x] SQLAlchemy asyncio dependency correction
-- [x] Admin ID validation moved to settings construction
-- [x] Alembic configuration and initial migration added
-- [x] Database startup applies Alembic migrations
-- [x] Startup cleanup boundary corrected
-- [x] Help, health and unknown-command handlers added
-- [x] Tests added for configuration, migration bootstrap and command handlers
-- [x] CI passes on verified implementation SHA `e3d73949d6b16e1bd208b67168459415ef5ee04b`
-- [x] Alembic upgrade, repeated upgrade, downgrade and re-upgrade verified
-- [x] Telegram secret smoke test successfully executed
-- [ ] Admin command tested end-to-end through Telegram
-- [ ] Community catalog, campaign and consent services implemented
+- [x] Exact-HEAD compile, lint and pytest verification
+- [x] Admin ID allowlist and deny-by-default behavior
+- [x] Dispatcher-level authorization routing tests
+- [x] Community provenance and verification migration
+- [x] Migration regression test preserving an existing community record
+- [x] Public catalog service and domain validation
+- [ ] Live Telegram /admin test with a real incoming update
+- [ ] Admin-facing community catalog commands/UI
+- [ ] Campaign lifecycle and transition rules
+- [ ] Append-only, purpose-specific consent events and withdrawal enforcement
+- [ ] Invite-link lifecycle and attribution within Telegram's documented event limits
+- [ ] Aggregate analytics, retention policy, backup/restore and production monitoring
 
 ## Audit conclusion
 
-The repository has progressed beyond the initial skeleton, but it is still an early V1 foundation rather than a production-ready audience management system. The next acceptance gate is end-to-end verification of `/admin` through Telegram and continued service-layer testing. The CI and `getMe` smoke test have already passed on the verified implementation SHA. Domain services must be built only after migration and authorization behavior is stable.
+The branch now contains a verified infrastructure base and the first public-community catalog domain service. It is not yet a production-ready audience management system: the operator-facing catalog flow, consent ledger, campaign controls, invite attribution and operational hardening remain outstanding. The next development stage should expose the catalog to administrators without weakening the public-metadata-only boundary, then implement the consent ledger before any campaign delivery functionality.
