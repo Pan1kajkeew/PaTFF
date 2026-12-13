@@ -30,9 +30,10 @@ async def test_database_initialization_applies_and_reapplies_migrations(tmp_path
             "campaigns",
             "invite_links",
             "consent_records",
+            "consent_events",
             "audit_logs",
         }.issubset(set(table_names))
-        assert revision == "0002_community_provenance"
+        assert revision == "0003_consent_event_ledger"
         assert foreign_keys_enabled == 1
 
         async with engine.connect() as connection:
@@ -71,7 +72,7 @@ async def test_database_initialization_applies_and_reapplies_migrations(tmp_path
             restored_revision = await connection.scalar(
                 text("SELECT version_num FROM alembic_version")
             )
-        assert restored_revision == "0002_community_provenance"
+        assert restored_revision == "0003_consent_event_ledger"
     finally:
         await engine.dispose()
 
