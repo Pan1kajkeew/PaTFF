@@ -87,6 +87,7 @@ async def test_destination_verification_requires_operator_and_bot_admin_rights()
     bot_member = SimpleNamespace(status="administrator", can_invite_users=True)
     bot = SimpleNamespace(
         id=500,
+        get_chat=AsyncMock(return_value=SimpleNamespace(type="supergroup")),
         get_chat_member=AsyncMock(side_effect=[actor, bot_member]),
     )
 
@@ -113,6 +114,7 @@ async def test_destination_verification_requires_operator_and_bot_admin_rights()
 async def test_destination_verification_rejects_actor_without_admin_status() -> None:
     bot = SimpleNamespace(
         id=500,
+        get_chat=AsyncMock(return_value=SimpleNamespace(type="supergroup")),
         get_chat_member=AsyncMock(
             side_effect=[
                 SimpleNamespace(status="member"),
@@ -132,6 +134,7 @@ async def test_destination_verification_rejects_actor_without_admin_status() -> 
 async def test_destination_verification_rejects_bot_without_invite_permission() -> None:
     bot = SimpleNamespace(
         id=500,
+        get_chat=AsyncMock(return_value=SimpleNamespace(type="supergroup")),
         get_chat_member=AsyncMock(
             side_effect=[
                 SimpleNamespace(status="creator"),
