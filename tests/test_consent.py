@@ -303,7 +303,8 @@ async def test_database_enforces_supported_consent_purpose_and_positive_user_id(
                 await connection.execute(
                     text(
                         "INSERT INTO consent_events "
-                        "(telegram_user_id, purpose, event_type, notice_version, source, occurred_at) "
+                        "(telegram_user_id, purpose, event_type, notice_version, "
+                        "source, occurred_at) "
                         "VALUES (:telegram_user_id, :purpose, :event_type, "
                         ":notice_version, :source, :occurred_at)"
                     ),
