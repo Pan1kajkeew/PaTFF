@@ -4,9 +4,9 @@
 **Repository:** Pan1kajkeew/PaTFF  
 **Branch:** feature/v1-core-infrastructure  
 **Pull request:** #1 — V1 core infrastructure (open, Draft)  
-**Campaign lifecycle implementation HEAD:** bbfc151b5b83a0708aa30f639a5822c6aa31bb8c  
-**Verified CI on that exact code HEAD:** push run 49169506825; pull-request run 49169511244  
-**Result:** PASS — Python 3.12 compile, Ruff, and **143 pytest tests** passed. The Telegram smoke job was skipped; incoming updates and sustained polling are not verified.
+**Latest verified branch HEAD:** 38ef5d20a711dd4fb98838852acb1e20cafe5aaf  
+**Verified CI on that exact HEAD:** push run 49169921844; pull-request run 49169926675  
+**Result:** PASS — Python 3.12 compile, Ruff, and **144 pytest tests** passed in both runs. The Telegram smoke job was skipped; incoming updates and sustained polling are not verified.
 
 The consent ledger contract remains documented in docs/CONSENT_LEDGER.md. README and architecture documentation now describe the campaign lifecycle separately from the still-disabled delivery path.
 
@@ -122,7 +122,7 @@ The consent mechanism is implemented, but the campaign send path is not. Therefo
 - [x] Legacy consent migration with preflight and preservation
 - [x] User consent UI with separate grant and withdrawal
 - [x] Private-chat restriction for consent controls
-- [x] 143 tests, Ruff and compile verification on campaign implementation HEAD bbfc151b5b83a0708aa30f639a5822c6aa31bb8c
+- [x] 144 tests, Ruff and compile verification on exact verified HEAD 38ef5d20a711dd4fb98838852acb1e20cafe5aaf (push and PR CI)
 - [x] Exact-HEAD CI verification of latest documentation commit
 - [ ] Live Telegram command/update test
 - [ ] Automated public-source discovery adapters with source-specific rate and terms controls
