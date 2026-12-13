@@ -151,6 +151,35 @@ async def test_destination_verification_rejects_bot_without_invite_permission() 
 
 
 @pytest.mark.asyncio
+async def test_campaign_activation_rejects_proof_for_a_different_target_chat(
+    campaign_engine,
+) -> None:
+    factory = async_sessionmaker(campaign_engine, expire_on_commit=False)
+    async with factory() as session:
+        async with session.begin():
+            campaign = await create_campaign(
+                session,
+                name="Target proof binding",
+                target_chat_id=-1001234567890,
+            )
+            proof = CampaignDestinationProof(
+                target_chat_id=-1009876543210,
+                bot_telegram_id=500,
+                actor_telegram_id=123,
+                verified_at=datetime.now(UTC),
+            )
+            with pytest.raises(CampaignDomainError, match="different target chat"):
+                await transition_campaign(
+                    session,
+                    campaign,
+                    new_status="active",
+                    destination_proof=proof,
+                )
+            assert campaign.status == "draft"
+            assert campaign.destination_verified_at is None
+
+
+@pytest.mark.asyncio
 async def test_campaign_activation_requires_a_fresh_destination_proof(campaign_engine) -> None:
     factory = async_sessionmaker(campaign_engine, expire_on_commit=False)
     async with factory() as session:
@@ -164,6 +193,8 @@ async def test_campaign_activation_requires_a_fresh_destination_proof(campaign_e
                 await transition_campaign(session, campaign, new_status="active")
 
             stale_proof = CampaignDestinationProof(
+                target_chat_id=-1001234567890,
+                bot_telegram_id=500,
                 actor_telegram_id=123,
                 verified_at=datetime.now(UTC) - timedelta(minutes=6),
             )
@@ -176,6 +207,8 @@ async def test_campaign_activation_requires_a_fresh_destination_proof(campaign_e
                 )
 
             future_proof = CampaignDestinationProof(
+                target_chat_id=-1001234567890,
+                bot_telegram_id=500,
                 actor_telegram_id=123,
                 verified_at=datetime.now(UTC) + timedelta(minutes=1),
             )
@@ -201,6 +234,8 @@ async def test_campaign_lifecycle_requires_fresh_check_on_resume_and_archive_is_
                 target_chat_id=-1001234567890,
             )
             proof = CampaignDestinationProof(
+                target_chat_id=-1001234567890,
+                bot_telegram_id=500,
                 actor_telegram_id=123,
                 verified_at=datetime.now(UTC),
             )
@@ -225,6 +260,8 @@ async def test_campaign_lifecycle_requires_fresh_check_on_resume_and_archive_is_
                 campaign,
                 new_status="active",
                 destination_proof=CampaignDestinationProof(
+                    target_chat_id=-1001002,
+                    bot_telegram_id=500,
                     actor_telegram_id=123,
                     verified_at=datetime.now(UTC),
                 ),
@@ -262,6 +299,8 @@ async def test_campaign_list_filter_and_pagination(campaign_engine) -> None:
                 second,
                 new_status="active",
                 destination_proof=CampaignDestinationProof(
+                    target_chat_id=-1001002,
+                    bot_telegram_id=500,
                     actor_telegram_id=123,
                     verified_at=datetime.now(UTC),
                 ),
