@@ -37,6 +37,9 @@ def upgrade() -> None:
         "communities",
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
     )
+    op.execute(
+        "UPDATE communities SET updated_at = created_at WHERE updated_at IS NULL"
+    )
     op.create_index(
         "ix_communities_verification_status",
         "communities",
