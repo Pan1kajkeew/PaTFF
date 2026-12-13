@@ -3,8 +3,9 @@
 **Repository:** `Pan1kajkeew/PaTFF`  
 **Branch:** `feature/v1-core-infrastructure`  
 **Initial audit baseline:** `d7065e2e9dcd378f8a98e6e44e3f85f66432ed2d`  
-**Latest reviewed commit at this update:** `0c744ec72911f0d4ed9a88a53ede0dd12430c956`  
-**Status:** Source-level fixes implemented; final CI and live Telegram secret verification remain pending.
+**Verified implementation SHA:** `e3d73949d6b16e1bd208b67168459415ef5ee04b`  
+**Verification run:** `49146830993`  
+**Status:** CI and Telegram Bot API smoke test passed on the verified implementation SHA.
 
 ## Scope reviewed
 
@@ -57,12 +58,12 @@
 - [x] Startup cleanup boundary corrected
 - [x] Help, health and unknown-command handlers added
 - [x] Tests added for configuration, migration bootstrap and command handlers
-- [ ] Latest CI run passes on exact HEAD
-- [ ] Alembic downgrade/upgrade behavior verified
-- [ ] Telegram secret smoke test successfully executed
+- [x] CI passes on verified implementation SHA `e3d73949d6b16e1bd208b67168459415ef5ee04b`
+- [x] Alembic upgrade, repeated upgrade, downgrade and re-upgrade verified
+- [x] Telegram secret smoke test successfully executed
 - [ ] Admin command tested end-to-end through Telegram
 - [ ] Community catalog, campaign and consent services implemented
 
 ## Audit conclusion
 
-The repository has progressed beyond the initial skeleton, but it is still an early V1 foundation rather than a production-ready audience management system. The next acceptance gate is a fully successful CI run on the latest exact branch HEAD, followed by a manual Telegram `getMe` smoke test and end-to-end admin authorization verification. Domain services must be built only after migration and authorization behavior is stable.
+The repository has progressed beyond the initial skeleton, but it is still an early V1 foundation rather than a production-ready audience management system. The next acceptance gate is end-to-end verification of `/admin` through Telegram and continued service-layer testing. The CI and `getMe` smoke test have already passed on the verified implementation SHA. Domain services must be built only after migration and authorization behavior is stable.
