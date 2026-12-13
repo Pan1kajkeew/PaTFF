@@ -4,8 +4,8 @@
 **Repository:** Pan1kajkeew/PaTFF  
 **Branch:** feature/v1-core-infrastructure  
 **Pull request:** #1 — V1 core infrastructure (open, Draft)  
-**Latest verified implementation HEAD:** 9bf1386d3bc8ad2f2da77ff5875ed5bec69f9651  
-**Verified CI:** push run 49150139480; pull-request run 49150142835  
+**Latest verified implementation HEAD:** 94d6736611ada6cf0eb8bec3f03da973a61a1a02  
+**Verified CI:** push run 49150218598  
 **Result:** PASS — Python 3.12 compile, Ruff, and **117 pytest tests** passed on that exact implementation HEAD.
 
 The later commit that updates docs/ARCHITECTURE.md is documentation-only; a separate exact-HEAD CI run is required before this audit is treated as verified for the final branch HEAD.
