@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
 
 import pytest
 from aiogram import Bot, Dispatcher
@@ -9,9 +8,61 @@ from app.handlers.admin import router as admin_router
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("sender_id", "expected_response"),
-    [
+async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Settings:
+        admin_id_set = frozenset({123})
+
+    responses: list[tuple[int, str]] = []
+
+    async def capture_answer(message: Message, text: str, **_kwargs) -> None:
+        responses.append((message.chat.id, text))
+
+    monkeypatch.setattr("app.filters.admin.get_settings", lambda: Settings())
+    monkeypatch.setattr(Message, "answer", capture_answer)
+
+    bot = Bot(token="123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi")
+    dispatcher = Dispatcher()
+    dispatcher.include_router(admin_router)
+
+    def build_update(
+        update_id: int,
+        chat_id: int,
+        sender: User | None,
+    ) -> Update:
+        return Update(
+            update_id=update_id,
+            message=Message(
+                message_id=update_id,
+                date=datetime.now(UTC),
+                chat=Chat(id=chat_id, type="private"),
+                from_user=sender,
+                text="/admin",
+            ),
+        )
+
+    updates = [
+        build_update(
+            1,
+            123,
+            User(id=123, is_bot=False, first_name="Admin"),
+        ),
+        build_update(
+            2,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+        ),
+        build_update(3, 789, None),
+    ]
+
+    try:
+        for update in updates:
+            await dispatcher.feed_update(bot, update)
+    finally:
+        await bot.session.close()
+
+    assert responses == [
         (
             123,
             "Admin access confirmed.\n"
@@ -21,43 +72,8 @@ from app.handlers.admin import router as admin_router
             456,
             "Access denied. This command is available to configured administrators only.",
         ),
-    ],
-)
-async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
-    monkeypatch: pytest.MonkeyPatch,
-    sender_id: int,
-    expected_response: str,
-) -> None:
-    class Settings:
-        admin_id_set = frozenset({123})
-
-    monkeypatch.setattr("app.filters.admin.get_settings", lambda: Settings())
-
-    bot = Bot(token="123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi")
-    send_message = AsyncMock()
-    monkeypatch.setattr(bot, "send_message", send_message)
-
-    dispatcher = Dispatcher()
-    dispatcher.include_router(admin_router)
-    update = Update(
-        update_id=1,
-        message=Message(
-            message_id=1,
-            date=datetime.now(UTC),
-            chat=Chat(id=sender_id, type="private"),
-            from_user=User(
-                id=sender_id,
-                is_bot=False,
-                first_name="Test",
-            ),
-            text="/admin",
+        (
+            789,
+            "Access denied. This command is available to configured administrators only.",
         ),
-    )
-
-    try:
-        await dispatcher.feed_update(bot, update)
-    finally:
-        await bot.session.close()
-
-    send_message.assert_awaited_once()
-    assert send_message.await_args.kwargs["text"] == expected_response
+    ]
