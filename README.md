@@ -15,7 +15,16 @@ Telegram Audience Manager is a consent-first toolkit for discovering public Tele
 
 **V1 — Core Infrastructure and Public Catalog Foundation (in progress)**
 
-The repository contains the aiogram bot, numeric-ID administrator authorization, async SQLAlchemy/Alembic database bootstrap, and a public-community catalog service with canonical URL validation, provenance, verification states, pagination and filters. The catalog is metadata-only: it does not collect member lists or grant permission to message community users. Admin-facing catalog commands, consent workflows and campaign operations are still under development.
+The repository contains the aiogram bot, numeric-ID administrator authorization, async SQLAlchemy/Alembic database bootstrap, and a public-community catalog service with canonical URL validation, source provenance, verification states, pagination and filters. Administrators can use /community_add, /community_list and /community_verify; catalog creation and verification decisions are audited transactionally. The catalog is metadata-only: it does not collect member lists or grant permission to message community users. Automated discovery, consent workflows and campaign operations remain under development.
+
+Administrator command examples:
+
+- /community_add channel | https://t.me/examplechannel | Example Channel | technology | ru | Public description
+- /community_list pending 1
+- /community_verify 12 verified https://directory.example/evidence
+- /community_verify 12 pending
+
+A verification or rejection decision requires a public evidence URL. Reopening a record to pending clears the previous decision evidence. These commands do not invite, message or scrape users.
 
 ## Configure the bot locally
 
