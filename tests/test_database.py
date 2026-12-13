@@ -110,7 +110,7 @@ async def test_community_provenance_migration_preserves_existing_catalog_rows(
                 await connection.execute(
                     text(
                         "SELECT title, public_url, verification_status, "
-                        "source_reference, verification_evidence_url "
+                        "source_reference, verification_evidence_url, updated_at, created_at "
                         "FROM communities"
                     )
                 )
@@ -121,5 +121,6 @@ async def test_community_provenance_migration_preserves_existing_catalog_rows(
         assert row["verification_status"] == "pending"
         assert row["source_reference"] is None
         assert row["verification_evidence_url"] is None
+        assert row["updated_at"] == row["created_at"]
     finally:
         await engine.dispose()
