@@ -103,6 +103,24 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             User(id=456, is_bot=False, first_name="Non-admin"),
             "/campaign_archive 1",
         ),
+        build_update(
+            12,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/invite_create 1 | Unauthorized | 24",
+        ),
+        build_update(
+            13,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/invite_list 1",
+        ),
+        build_update(
+            14,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/invite_revoke 1",
+        ),
     ]
 
     try:
@@ -125,8 +143,14 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             "/campaign_create — create a draft for an operator-administered group/channel\n"
             "/campaigns — list campaign records\n"
             "/campaign_activate — verify permissions and mark a campaign active\n"
-            "/campaign_pause and /campaign_archive — stop further campaign operations\n"
-            "Activation does not send messages or create invite links.\n"
+            "/campaign_pause and /campaign_archive — revoke active links and "
+            "stop campaign operations\n"
+            "Invite-link commands:\n"
+            "/invite_create — create an expiring join-request link for an active campaign\n"
+            "/invite_list — list links for a campaign\n"
+            "/invite_revoke — revoke one link\n"
+            "Links are created only for destinations you administer. "
+            "The bot does not send them to users.\n"
             "No member lists or unsolicited messaging are collected or sent.",
         ),
         (
@@ -154,22 +178,42 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
         ),
         (
             456,
-            "Access denied. Campaign management is available to configured administrators only.",
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
         ),
         (
             456,
-            "Access denied. Campaign management is available to configured administrators only.",
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
         ),
         (
             456,
-            "Access denied. Campaign management is available to configured administrators only.",
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
         ),
         (
             456,
-            "Access denied. Campaign management is available to configured administrators only.",
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
         ),
         (
             456,
-            "Access denied. Campaign management is available to configured administrators only.",
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
         ),
     ]

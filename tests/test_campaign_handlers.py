@@ -13,7 +13,7 @@ from app.handlers.admin import (
     campaign_list_handler,
     campaign_pause_handler,
 )
-from app.models import AuditLog, Campaign
+from app.models import AuditLog, Campaign, InviteLink
 
 
 @pytest.fixture
@@ -38,6 +38,11 @@ def make_command(args: str | None):
 
 
 def make_bot(*members):
+    if not members:
+        members = (
+            SimpleNamespace(status="administrator"),
+            SimpleNamespace(status="administrator", can_invite_users=True),
+        )
     return SimpleNamespace(
         id=500,
         get_chat=AsyncMock(return_value=SimpleNamespace(type="supergroup")),
@@ -282,10 +287,20 @@ async def test_admin_pause_and_archive_campaign_write_state_and_audit(campaign_e
             session.add(campaign)
             await session.flush()
             campaign_id = campaign.id
+            session.add(
+                InviteLink(
+                    campaign_id=campaign_id,
+                    invite_url="https://t.me/+campaign-stop",
+                    name="Campaign stop",
+                    creates_join_request=True,
+                    created_by_telegram_id=101,
+                )
+            )
 
     message = make_message()
     bot = make_bot()
     await campaign_pause_handler(message, make_command(str(campaign_id)), bot, campaign_engine)
+    bot.revoke_chat_invite_link.assert_awaited_once()
     assert "is paused" in message.answer.await_args.args[0]
 
     await campaign_archive_handler(message, make_command(str(campaign_id)), bot, campaign_engine)
@@ -304,9 +319,87 @@ async def test_admin_pause_and_archive_campaign_write_state_and_audit(campaign_e
         )
     assert campaign is not None
     assert campaign.status == "archived"
+    async with factory() as session:
+        link = await session.scalar(
+            select(InviteLink).where(InviteLink.campaign_id == campaign_id)
+        )
+    assert link is not None
+    assert link.revoked_at is not None
     assert [event.action for event in audit_events] == [
         "campaign.status.active.pausing",
+        "campaign.invite_link.revoked",
         "campaign.status.pausing.paused",
         "campaign.status.paused.archiving",
         "campaign.status.archiving.archived",
     ]
+
+
+@pytest.mark.asyncio
+async def test_campaign_pause_stays_retryable_when_telegram_does_not_confirm_revocation(
+    campaign_engine,
+) -> None:
+    factory = async_sessionmaker(campaign_engine, expire_on_commit=False)
+    async with factory() as session:
+        async with session.begin():
+            campaign = Campaign(
+                name="Retry cleanup",
+                target_chat_id=-1001234567890,
+                status="active",
+                destination_verified_by_telegram_id=101,
+                destination_verified_at=__import__("datetime").datetime.now(
+                    __import__("datetime").UTC
+                ),
+            )
+            session.add(campaign)
+            await session.flush()
+            campaign_id = campaign.id
+            session.add(
+                InviteLink(
+                    campaign_id=campaign_id,
+                    invite_url="https://t.me/+retry-cleanup",
+                    name="Retry cleanup",
+                    created_by_telegram_id=101,
+                )
+            )
+
+    message = make_message()
+    failed_bot = make_bot()
+    failed_bot.revoke_chat_invite_link = AsyncMock(
+        return_value=SimpleNamespace(is_revoked=False)
+    )
+    await campaign_pause_handler(
+        message,
+        make_command(str(campaign_id)),
+        failed_bot,
+        campaign_engine,
+    )
+    assert "remains in its stopping state" in message.answer.await_args.args[0]
+
+    async with factory() as session:
+        campaign = await session.get(Campaign, campaign_id)
+        link = await session.scalar(
+            select(InviteLink).where(InviteLink.campaign_id == campaign_id)
+        )
+    assert campaign is not None
+    assert campaign.status == "pausing"
+    assert link is not None
+    assert link.revoked_at is None
+
+    retry_bot = make_bot()
+    await campaign_pause_handler(
+        message,
+        make_command(str(campaign_id)),
+        retry_bot,
+        campaign_engine,
+    )
+    assert "is paused" in message.answer.await_args.args[0]
+
+    async with factory() as session:
+        campaign = await session.get(Campaign, campaign_id)
+        link = await session.scalar(
+            select(InviteLink).where(InviteLink.campaign_id == campaign_id)
+        )
+    assert campaign is not None
+    assert campaign.status == "paused"
+    assert link is not None
+    assert link.revoked_at is not None

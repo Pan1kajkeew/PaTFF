@@ -15,7 +15,7 @@ Telegram Audience Manager is a consent-first toolkit for discovering public Tele
 
 **V1 — Core Infrastructure, Public Catalog, Consent and Campaign Lifecycle (in progress)**
 
-The repository contains the aiogram bot, numeric-ID administrator authorization, async SQLAlchemy/Alembic database bootstrap, and a public-community catalog service with canonical URL validation, source provenance, verification states, pagination and filters. Administrators can use /community_add, /community_list and /community_verify; catalog creation and verification decisions are audited transactionally. The catalog is metadata-only: it does not collect member lists or grant permission to message community users. Automated public-source discovery, user-declared interest editing and actual campaign delivery remain under development. Admin campaign lifecycle management is implemented: campaigns can be created as drafts, listed, activated after checking Telegram destination permissions, paused and archived. Campaign activation changes metadata only; it never sends messages or creates invite links. The user-controlled /consent flow records separate campaign_updates and interest_segmentation choices in an append-only event ledger; viewing /start, /consent or a notice never grants consent.
+The repository contains the aiogram bot, numeric-ID administrator authorization, async SQLAlchemy/Alembic database bootstrap, and a public-community catalog service with canonical URL validation, source provenance, verification states, pagination and filters. Administrators can use /community_add, /community_list and /community_verify; catalog creation and verification decisions are audited transactionally. The catalog is metadata-only: it does not collect member lists or grant permission to message community users. Automated public-source discovery, user-declared interest editing and actual campaign delivery remain under development. Admin campaign lifecycle management is implemented: campaigns can be created as drafts, listed, activated after checking Telegram destination permissions, paused and archived. Campaign activation changes metadata only; it never sends messages or automatically creates invite links. Administrators can separately create expiring join-request links for active campaigns, list them and revoke them. Pausing or archiving a campaign first blocks new links and revokes existing usable links. The user-controlled /consent flow records separate campaign_updates and interest_segmentation choices in an append-only event ledger; viewing /start, /consent or a notice never grants consent.
 
 Administrator command examples:
 
@@ -35,6 +35,14 @@ Campaign lifecycle commands (administrator only):
 - `/campaign_archive ID`
 
 Example: `/campaign_create Spring opt-in | -1001234567890`
+
+Invite-link commands (administrator only):
+
+- `/invite_create CAMPAIGN_ID | NAME | [EXPIRY_HOURS]` — creates an expiring join-request link (72 hours by default).
+- `/invite_list CAMPAIGN_ID [PAGE]` — lists links and their active/expired/revoked status.
+- `/invite_revoke LINK_ID` — revokes one link created by this bot.
+
+Links are created only for destinations the operator administers. Pause/archive blocks new link persistence, revokes usable links and remains in a retryable stopping state if Telegram cannot confirm revocation. The bot does not distribute links or message users.
 
 The campaign target must be an operator-administered Telegram group, supergroup or channel. Activation checks that the acting operator and the bot are administrators there; the bot must have `can_invite_users` when it is an administrator. The proof is time-limited and checked again when a paused campaign is resumed. Campaign states are workflow metadata only: `active` does not trigger sending, create invite links or imply a user's consent. No campaign delivery is enabled.
 
