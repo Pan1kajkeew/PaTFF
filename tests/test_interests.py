@@ -59,13 +59,11 @@ async def test_user_can_add_list_and_remove_only_declared_topics(engine) -> None
     async with factory() as session:
         async with session.begin():
             await add_interest(session, telegram_user_id=201, interest="  Python   development ")
-    async with factory() as session:
-        items = await list_user_interests(session, telegram_user_id=201)
-        assert [item.interest for item in items] == ["Python development"]
-        async with session.begin():
+            items = await list_user_interests(session, telegram_user_id=201)
+            assert [item.interest for item in items] == ["Python development"]
             removed = await remove_interest(session, telegram_user_id=201, interest="PYTHON DEVELOPMENT")
-        assert removed is True
-        assert await list_user_interests(session, telegram_user_id=201) == []
+            assert removed is True
+            assert await list_user_interests(session, telegram_user_id=201) == []
 
 
 @pytest.mark.asyncio
@@ -86,11 +84,11 @@ async def test_interest_validation_and_ten_item_limit(engine) -> None:
     factory = async_sessionmaker(engine, expire_on_commit=False)
     await grant_interest_consent(factory, 203)
     async with factory() as session:
-        with pytest.raises(InterestDomainError):
-            await add_interest(session, telegram_user_id=203, interest=" ")
-        with pytest.raises(InterestDomainError):
-            await add_interest(session, telegram_user_id=203, interest="x" * 65)
         async with session.begin():
+            with pytest.raises(InterestDomainError):
+                await add_interest(session, telegram_user_id=203, interest=" ")
+            with pytest.raises(InterestDomainError):
+                await add_interest(session, telegram_user_id=203, interest="x" * 65)
             for index in range(10):
                 await add_interest(session, telegram_user_id=203, interest=f"topic {index}")
     async with factory() as session:
