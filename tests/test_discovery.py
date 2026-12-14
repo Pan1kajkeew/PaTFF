@@ -10,12 +10,12 @@ from app.db import build_engine, initialize_database
 from app.models import AuditLog, Community
 from app.services.discovery import (
     DiscoveryDomainError,
+    PublicOnlyResolver,
     add_discovery_source,
     list_discovery_sources,
     parse_public_telegram_feed,
     scan_discovery_source,
     set_discovery_source_enabled,
-    PublicOnlyResolver,
 )
 
 ALLOWED = frozenset({"directory.example"})
