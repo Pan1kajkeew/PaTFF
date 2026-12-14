@@ -191,7 +191,7 @@ async def test_invite_link_migration_preserves_legacy_rows_and_protects_creator_
                     "WHERE invite_url = 'https://t.me/+owned'"
                 )
             )
-        assert revision == "0007_user_declared_interests"
+        assert revision == "0006_campaign_cleanup_states"
         assert owned_creator == 101
     finally:
         await engine.dispose()
