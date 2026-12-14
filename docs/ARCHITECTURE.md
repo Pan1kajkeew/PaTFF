@@ -64,6 +64,14 @@ User workflow:
 
 The database constrains event types, positive Telegram IDs and supported purposes. Database triggers reject UPDATE and DELETE on the consent ledger. Migration `0003` first validates legacy rows; if any row contains an invalid user ID or unsupported purpose, migration stops before creating the new ledger so an operator can review the untouched legacy table. Valid legacy records are copied into grant/revoke events while `consent_records` remains intact. Downgrade is refused once ledger events exist because dropping them would destroy consent history. SQLite and PostgreSQL are the supported dialects for the append-only enforcement.
 
+## User-declared interests and aggregate segmentation
+
+Interests are collected only through private-chat commands from the Telegram account that owns the data. The user must have active `interest_segmentation` consent before adding, listing or removing interests. The bot stores only the exact topic text supplied by the user and a normalized key used for deduplication. No interest is inferred from group membership, usernames, messages, profile fields or behavior.
+
+A user can add up to ten topics, each 1–64 characters. Removing the purpose-specific consent appends the normal immutable revocation event and deletes that user's stored interests in the same transaction. Revoked users are excluded by deletion and by the mandatory latest-event consent check.
+
+Administrator segmentation output is aggregate-only. It groups explicit topics for users whose latest `interest_segmentation` ledger event is `granted`; it never returns Telegram IDs or user-level rows. A minimum cohort size of five distinct users is enforced in the service, not just in the command. Topics below the threshold are suppressed. This is a basic privacy threshold, not a guarantee against all inference attacks; operators must avoid combining reports to isolate individuals.
+
 ## Campaign lifecycle — management only, no delivery
 
 Campaign records are operational metadata. Their lifecycle status is not a send instruction and does not create permission to contact anyone.

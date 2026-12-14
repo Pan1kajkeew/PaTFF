@@ -171,6 +171,26 @@ class ConsentEvent(Base):
     )
 
 
+class InterestProfile(Base):
+    """Only interests explicitly declared by a user; never inferred."""
+
+    __tablename__ = "interest_profiles"
+    __table_args__ = (
+        CheckConstraint("telegram_user_id > 0", name="ck_interest_profiles_positive_user"),
+        CheckConstraint("length(interest) BETWEEN 1 AND 64", name="ck_interest_profiles_interest_length"),
+        CheckConstraint("length(normalized_interest) BETWEEN 1 AND 64", name="ck_interest_profiles_normalized_length"),
+        UniqueConstraint("telegram_user_id", "normalized_interest", name="uq_interest_profiles_user_interest"),
+        Index("ix_interest_profiles_normalized_interest", "normalized_interest"),
+        Index("ix_interest_profiles_user_id", "telegram_user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    interest: Mapped[str] = mapped_column(String(64), nullable=False)
+    normalized_interest: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 

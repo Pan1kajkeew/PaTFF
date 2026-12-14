@@ -14,6 +14,7 @@ from aiogram.types import (
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from app.services.interests import delete_user_interests
 from app.services.consent import (
     CONSENT_NOTICE_TEXT,
     CONSENT_NOTICE_VERSIONS,
@@ -254,6 +255,8 @@ async def consent_revoke_handler(
                     telegram_user_id=user.id,
                     purpose=purpose,
                 )
+                if event is not None and purpose == "interest_segmentation":
+                    await delete_user_interests(session, telegram_user_id=user.id)
     except ConsentDomainError as exc:
         await callback.answer(str(exc), show_alert=True)
         return
