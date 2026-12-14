@@ -68,7 +68,7 @@ The database constrains event types, positive Telegram IDs and supported purpose
 
 The discovery adapter consumes RSS/Atom directory feeds only. An administrator registers a feed through the bot, but registration succeeds only when its exact HTTPS hostname is present in `DISCOVERY_ALLOWED_HOSTS`. An empty allowlist disables registration. The adapter does not follow redirects, uses a DNS resolver that rejects non-global addresses, bounds the request to ten seconds and one MiB, rejects XML DTD/entity declarations, and imports only links accepted by the public Telegram URL canonicalizer. Every imported community starts as `pending` and must pass the existing evidence-backed human verification flow.
 
-Scanning is explicit and administrator-triggered in this milestone; no background scheduler is enabled. No default provider or directory is assumed. The Telegram Bot API does not expose a global search endpoint, so this adapter is not represented as universal Telegram discovery.
+When the exact-host allowlist is non-empty, a background scheduler scans enabled sources once at startup and then at the configured interval (300–604800 seconds; default six hours). Administrators can also trigger a manual scan and enable/disable individual sources. With an empty allowlist the scheduler does not start. No default provider or directory is assumed. The Telegram Bot API does not expose a global search endpoint, so this adapter is not represented as universal Telegram discovery.
 
 ## User-declared interests and aggregate segmentation
 
@@ -122,6 +122,6 @@ Permitted public community metadata is normalized into the community catalog. Us
 
 The current notice text and event ledger implement the V1 consent mechanism, but they do not replace the operator's complete privacy information. Before campaigns are activated, the product owner must finalize and disclose the responsible operator identity, data purposes and fields, recipients, retention/deletion periods, withdrawal/contact route and any applicable legal basis. Until then, campaign delivery stays disabled.
 
-## V1 boundary
+## Current acceptance boundary
 
-The branch provides core infrastructure, a public-only community catalog, a private-chat purpose-specific append-only consent flow, and admin campaign lifecycle commands with fresh Telegram destination-permission checks. Automated community discovery, user-declared interest editing, campaign delivery, invite-link lifecycle/attribution, aggregate analytics, retention automation, backup/restore and production monitoring remain separate acceptance stages. An active campaign is metadata only; it does not send messages. The system is not yet a production-ready audience management service.
+The branch now provides a public-only catalog, allowlisted RSS/Atom ingestion, purpose-specific append-only consent, user-declared interests, thresholded aggregate topic counts, campaign lifecycle and invite-link management. Still open: join-request/join-confirmation attribution, conversion analytics, consent-aware campaign delivery, retention automation, backup/restore, production monitoring, live command-routing tests and deployment validation. An active campaign remains metadata only; it does not send messages. The system is not yet a production-ready audience management service.

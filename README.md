@@ -13,7 +13,7 @@ Telegram Audience Manager is a consent-first toolkit for discovering public Tele
 
 ## Current milestone
 
-**V1 — Core Infrastructure, Public Catalog, Consent and Campaign Lifecycle (in progress)**
+**V2 — Public Catalog, Consent, User Interests, Segmentation and Feed Discovery (in progress)**
 
 The repository contains the aiogram bot, numeric-ID administrator authorization, async SQLAlchemy/Alembic database bootstrap, and a public-community catalog service with canonical URL validation, source provenance, verification states, pagination and filters. Administrators can use /community_add, /community_list and /community_verify; catalog creation and verification decisions are audited transactionally. The catalog is metadata-only: it does not collect member lists or grant permission to message community users. Public-source discovery now supports operator-approved RSS/Atom feeds over HTTPS; the exact feed hostname must be configured in DISCOVERY_ALLOWED_HOSTS. No feed is enabled by default, and actual campaign delivery remains under development. Users can manage only their own explicitly declared topic interests in private chat after granting the separate interest_segmentation consent; administrators can view aggregate topic counts only when at least five consenting users share a topic. Admin campaign lifecycle management is implemented: campaigns can be created as drafts, listed, activated after checking Telegram destination permissions, paused and archived. Campaign activation changes metadata only; it never sends messages or automatically creates invite links. Administrators can separately create expiring join-request links for active campaigns, list them and revoke them. Pausing or archiving a campaign first blocks new links and revokes existing usable links. The user-controlled /consent flow records separate campaign_updates and interest_segmentation choices in an append-only event ledger; viewing /start, /consent or a notice never grants consent.
 
@@ -23,7 +23,14 @@ User interest commands (private chat, after explicitly granting `interest_segmen
 - `/interests` — list your own topics.
 - `/interest_remove TOPIC` — remove one of your topics.
 
-Administrators can use `/segment_counts` for aggregate-only topic counts. Topics are suppressed unless at least five currently consenting users share them. No user IDs or individual profiles are returned.\n\nPublic feed discovery commands (administrator only; require an exact hostname in `DISCOVERY_ALLOWED_HOSTS`):\n\n- `/source_add LABEL | HTTPS_FEED_URL` — register an approved RSS/Atom directory feed.\n- `/sources` — list registered feeds and last scan state.\n- `/source_scan ID` — fetch a feed and import public Telegram links as pending catalog records.\n\nThe adapter is allowlist-only, HTTPS-only, redirect-disabled, DNS-checked against non-public IP ranges, size/time bounded, rejects XML DTD/entity declarations, and imports only public `t.me` links. It does not crawl arbitrary websites or scrape members. Telegram Bot API has no global public-community search endpoint; this is a constrained directory-feed adapter, not universal Telegram search.
+Administrators can use `/segment_counts` for aggregate-only topic counts. Topics are suppressed unless at least five currently consenting users share them. No user IDs or individual profiles are returned.
+
+Public feed discovery commands (administrator only; require an exact hostname in `DISCOVERY_ALLOWED_HOSTS`):
+
+- `/source_add LABEL | HTTPS_FEED_URL` — register an approved RSS/Atom directory feed.\n- `/sources` — list registered feeds and last scan state.\n- `/source_scan ID` — fetch a feed and import public Telegram links as pending catalog records.
+- `/source_enable ID` and `/source_disable ID` — enable or disable a registered feed.
+
+The adapter is allowlist-only, HTTPS-only, redirect-disabled, DNS-checked against non-public IP ranges, size/time bounded, rejects XML DTD/entity declarations, and imports only public `t.me` links. It does not crawl arbitrary websites or scrape members. Telegram Bot API has no global public-community search endpoint; this is a constrained directory-feed adapter, not universal Telegram search.
 
 Administrator command examples:
 
