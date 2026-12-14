@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-14  
 **Repository:** Pan1kajkeew/PaTFF  
-**Branch:** feature/v1-core-infrastructure  
+**Branch:** fix/v1-invite-lifecycle-ci-20261214 (follow-up to PR #1)  
 **Pull request:** #1 — V1 core infrastructure (open, Draft)  
 **Latest verified branch HEAD:** 38ef5d20a711dd4fb98838852acb1e20cafe5aaf  
 **Verified CI on that exact HEAD:** push run 49169921844; pull-request run 49169926675  
@@ -64,6 +64,9 @@ The consent ledger contract remains documented in docs/CONSENT_LEDGER.md. README
 - /campaign_activate ID — verifies destination permissions and changes state only.
 - /campaign_pause ID — pauses an active campaign.
 - /campaign_archive ID — archives a draft, active or paused campaign; archived is terminal.
+- /invite_create CAMPAIGN_ID | NAME | [EXPIRY_HOURS] — creates an expiring join-request link for an active campaign.
+- /invite_list CAMPAIGN_ID [PAGE] — lists campaign-scoped links and their calculated status.
+- /invite_revoke LINK_ID — revokes one link created by this bot.
 
 The catalog stores public community metadata only. It does not collect participants, personal profiles, phone numbers, member counts or inferred demographic attributes. Creating a catalog record does not contact the community or its users.
 
@@ -99,7 +102,7 @@ Activation and resumption require a fresh Bot API check: the destination must be
 
 Migration `0004_campaign_lifecycle` enforces a negative target ID, supported states, paired proof fields and a proof requirement for active rows. It refuses to migrate legacy campaigns that cannot be safely proven (including prior active rows without proof), while preserving their original data for manual review. Downgrade is refused while campaign records exist.
 
-No campaign send path, invite-link creation flow, user-level audience selection, delivery outcome store, or user-level consent gate exists yet. The future delivery path must query the current append-only consent state for the exact purpose immediately before each individual operation. Destination administrator rights are not a substitute for user consent.
+No campaign send path, user-level audience selection, delivery outcome store, or user-level consent gate exists yet. The invite-link lifecycle is implemented separately from delivery: administrators can create expiring join-request links for active campaigns, list links, revoke individual links, and pause/archive campaigns with link revocation. The future delivery path must query the current append-only consent state for the exact purpose immediately before each individual operation. Destination administrator rights are not a substitute for user consent.
 
 ## Privacy and production boundaries
 
@@ -129,11 +132,11 @@ The consent mechanism is implemented, but the campaign send path is not. Therefo
 - [ ] User-declared interest collection and preference editing
 - [x] Campaign lifecycle and transition rules, with destination permission checks
 - [ ] Mandatory consent gate on every individual delivery/processing path
-- [ ] Invite-link lifecycle for operator-administered destinations only
+- [x] Invite-link lifecycle for operator-administered destinations only (automated service tests added; CI verification pending)
 - [ ] Attribution limited to Telegram-observable join/request events
 - [ ] Aggregate analytics, retention automation, backup/restore and production monitoring
 - [ ] Final operator identity, privacy notice and retention/contact details before campaign launch
 
 ## Audit conclusion
 
-The branch has passed CI for its infrastructure, metadata-only public community catalog, private-chat purpose-specific consent ledger, and admin campaign lifecycle with destination-permission checks. It is not yet a production-ready audience management service: delivery, invite-link management, current-consent enforcement at each delivery operation, attribution, aggregate analytics, retention and production operations remain outstanding. Campaign activation is a metadata state change only.
+The branch has passed CI for its infrastructure, metadata-only public community catalog, private-chat purpose-specific consent ledger, and admin campaign lifecycle with destination-permission checks. It is not yet a production-ready audience management service: delivery, current-consent enforcement at each delivery operation, attribution, aggregate analytics, retention and production operations remain outstanding. Campaign activation is a metadata state change only.
