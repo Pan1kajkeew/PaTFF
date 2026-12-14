@@ -28,7 +28,7 @@ def normalize_interest(value: str) -> tuple[str, str]:
         raise InterestDomainError("Interest must contain 1 to 64 characters.")
     if any(unicodedata.category(char).startswith("C") for char in display):
         raise InterestDomainError("Interest contains unsupported control characters.")
-    if not re.search(r"[^\\W_]", display, flags=re.UNICODE):
+    if not re.search(r"[^\W_]", display, flags=re.UNICODE):
         raise InterestDomainError("Interest must contain at least one letter or number.")
     return display, normalized
 
