@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.db import build_engine, initialize_database
 from app.handlers.admin import router as admin_router
 from app.handlers.consent import router as consent_router
+from app.handlers.discovery import router as discovery_router
 from app.handlers.general import router as general_router
 from app.handlers.interests import router as interests_router
 from app.handlers.segments import router as segments_router
@@ -36,6 +37,7 @@ async def main() -> None:
         dispatcher.include_router(start_router)
         dispatcher.include_router(consent_router)
         dispatcher.include_router(interests_router)
+        dispatcher.include_router(discovery_router)
         dispatcher.include_router(segments_router)
         dispatcher.include_router(admin_router)
         dispatcher.include_router(general_router)
