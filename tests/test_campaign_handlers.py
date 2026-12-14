@@ -327,6 +327,7 @@ async def test_admin_pause_and_archive_campaign_write_state_and_audit(campaign_e
     assert link.revoked_at is not None
     assert [event.action for event in audit_events] == [
         "campaign.status.active.pausing",
+        "campaign.invite_link.revoked",
         "campaign.status.pausing.paused",
         "campaign.status.paused.archiving",
         "campaign.status.archiving.archived",
