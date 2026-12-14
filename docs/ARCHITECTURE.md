@@ -64,6 +64,12 @@ User workflow:
 
 The database constrains event types, positive Telegram IDs and supported purposes. Database triggers reject UPDATE and DELETE on the consent ledger. Migration `0003` first validates legacy rows; if any row contains an invalid user ID or unsupported purpose, migration stops before creating the new ledger so an operator can review the untouched legacy table. Valid legacy records are copied into grant/revoke events while `consent_records` remains intact. Downgrade is refused once ledger events exist because dropping them would destroy consent history. SQLite and PostgreSQL are the supported dialects for the append-only enforcement.
 
+## Operator-approved public feed discovery
+
+The discovery adapter consumes RSS/Atom directory feeds only. An administrator registers a feed through the bot, but registration succeeds only when its exact HTTPS hostname is present in `DISCOVERY_ALLOWED_HOSTS`. An empty allowlist disables registration. The adapter does not follow redirects, uses a DNS resolver that rejects non-global addresses, bounds the request to ten seconds and one MiB, rejects XML DTD/entity declarations, and imports only links accepted by the public Telegram URL canonicalizer. Every imported community starts as `pending` and must pass the existing evidence-backed human verification flow.
+
+Scanning is explicit and administrator-triggered in this milestone; no background scheduler is enabled. No default provider or directory is assumed. The Telegram Bot API does not expose a global search endpoint, so this adapter is not represented as universal Telegram discovery.
+
 ## User-declared interests and aggregate segmentation
 
 Interests are collected only through private-chat commands from the Telegram account that owns the data. The user must have active `interest_segmentation` consent before adding, listing or removing interests. The bot stores only the exact topic text supplied by the user and a normalized key used for deduplication. No interest is inferred from group membership, usernames, messages, profile fields or behavior.
