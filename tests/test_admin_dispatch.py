@@ -5,6 +5,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.types import Chat, Message, Update, User
 
 from app.handlers.admin import router as admin_router
+from app.handlers.discovery import router as discovery_router
 
 
 @pytest.mark.asyncio
@@ -25,6 +26,7 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
     bot = Bot(token="123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi")
     dispatcher = Dispatcher()
     dispatcher.include_router(admin_router)
+    dispatcher.include_router(discovery_router)
 
     def build_update(
         update_id: int,
