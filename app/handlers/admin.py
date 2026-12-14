@@ -52,7 +52,7 @@ CATALOG_STATUSES = frozenset({"pending", "verified", "rejected"})
 async def admin_panel(message: Message) -> None:
     await message.answer(
         "Admin access confirmed.\n"
-        "V1 infrastructure is active; campaign management is metadata-only "
+        "V2 infrastructure is active; campaign management is metadata-only "
         "and does not send messages.\n"
         "Available catalog commands:\n"
         "/community_add — add public community metadata\n"
