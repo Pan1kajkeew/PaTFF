@@ -121,6 +121,30 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             User(id=456, is_bot=False, first_name="Non-admin"),
             "/invite_revoke 1",
         ),
+        build_update(
+            15,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/source_add Directory | https://directory.example/feed.xml",
+        ),
+        build_update(
+            16,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/sources",
+        ),
+        build_update(
+            17,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/source_scan 1",
+        ),
+        build_update(
+            18,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/source_disable 1",
+        ),
     ]
 
     try:
@@ -215,5 +239,21 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             456,
             "Access denied. Campaign and invite-link management is available to "
             "configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Public feed discovery is administrator-only.",
+        ),
+        (
+            456,
+            "Access denied. Public feed discovery is administrator-only.",
+        ),
+        (
+            456,
+            "Access denied. Public feed discovery is administrator-only.",
+        ),
+        (
+            456,
+            "Access denied. Public feed discovery is administrator-only.",
         ),
     ]
