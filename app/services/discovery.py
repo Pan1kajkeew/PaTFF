@@ -66,6 +66,7 @@ def normalize_feed_url(value: str, allowed_hosts: frozenset[str]) -> tuple[str, 
         or parsed.username is not None
         or parsed.password is not None
         or port is not None
+        or parsed.query
         or parsed.fragment
     ):
         raise DiscoveryDomainError(
@@ -80,7 +81,7 @@ def normalize_feed_url(value: str, allowed_hosts: frozenset[str]) -> tuple[str, 
             or len(label) > 63
             or label.startswith("-")
             or label.endswith("-")
-            or not all(char.isalnum() or char == "-" for char in label)
+            or not all(char.isascii() and (char.isalnum() or char == "-") for char in label)
             for label in labels
         )
     ):
@@ -129,6 +130,20 @@ async def list_discovery_sources(
         select(DiscoverySource).order_by(DiscoverySource.id.asc()).limit(limit)
     )
     return list(rows.all())
+
+async def set_discovery_source_enabled(
+    session: AsyncSession, *, source_id: int, enabled: bool
+) -> DiscoverySource:
+    if isinstance(source_id, bool) or not isinstance(source_id, int) or source_id <= 0:
+        raise DiscoveryDomainError("Source ID must be a positive integer.")
+    if not isinstance(enabled, bool):
+        raise DiscoveryDomainError("Source enabled state must be boolean.")
+    source = await session.get(DiscoverySource, source_id)
+    if source is None:
+        raise DiscoveryDomainError("Discovery source not found.")
+    source.enabled = enabled
+    await session.flush()
+    return source
 
 
 def _local_name(tag: str) -> str:

@@ -14,6 +14,8 @@ from app.services.discovery import (
     list_discovery_sources,
     parse_public_telegram_feed,
     scan_discovery_source,
+    set_discovery_source_enabled,
+    PublicOnlyResolver,
 )
 
 ALLOWED = frozenset({"directory.example"})
@@ -164,3 +166,72 @@ async def test_scan_rechecks_allowlist_before_fetch(monkeypatch, engine):
     with pytest.raises(DiscoveryDomainError, match="not approved"):
         await scan_discovery_source(factory, source_id=source_id, allowed_hosts=frozenset())
     fetch.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_disabled_source_cannot_be_scanned(monkeypatch, engine):
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as session:
+        async with session.begin():
+            source = await add_discovery_source(
+                session,
+                label="Disabled directory",
+                feed_url="https://directory.example/feed.xml",
+                allowed_hosts=ALLOWED,
+            )
+            source_id = source.id
+            await set_discovery_source_enabled(
+                session, source_id=source_id, enabled=False
+            )
+    fetch = AsyncMock()
+    monkeypatch.setattr("app.services.discovery.fetch_public_feed", fetch)
+    with pytest.raises(DiscoveryDomainError, match="disabled"):
+        await scan_discovery_source(factory, source_id=source_id, allowed_hosts=ALLOWED)
+    fetch.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_public_dns_resolver_rejects_private_addresses(monkeypatch):
+    import socket
+
+    class FakeLoop:
+        async def getaddrinfo(self, *_args, **_kwargs):
+            return [
+                (
+                    socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    socket.IPPROTO_TCP,
+                    "",
+                    ("127.0.0.1", 443),
+                )
+            ]
+
+    monkeypatch.setattr(
+        "app.services.discovery.asyncio.get_running_loop", lambda: FakeLoop()
+    )
+    with pytest.raises(DiscoveryDomainError, match="non-public"):
+        await PublicOnlyResolver().resolve("directory.example", 443)
+
+
+@pytest.mark.asyncio
+async def test_public_dns_resolver_returns_pinned_public_addresses(monkeypatch):
+    import socket
+
+    class FakeLoop:
+        async def getaddrinfo(self, *_args, **_kwargs):
+            return [
+                (
+                    socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    socket.IPPROTO_TCP,
+                    "",
+                    ("93.184.216.34", 443),
+                )
+            ]
+
+    monkeypatch.setattr(
+        "app.services.discovery.asyncio.get_running_loop", lambda: FakeLoop()
+    )
+    records = await PublicOnlyResolver().resolve("directory.example", 443)
+    assert records[0]["host"] == "93.184.216.34"
+    assert records[0]["hostname"] == "directory.example"

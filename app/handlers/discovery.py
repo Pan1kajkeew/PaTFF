@@ -17,6 +17,7 @@ from app.services.discovery import (
     add_discovery_source,
     list_discovery_sources,
     scan_discovery_source,
+    set_discovery_source_enabled,
 )
 
 router = Router(name="discovery")
@@ -124,6 +125,52 @@ async def source_scan_handler(
     )
 
 
-@router.message(Command(commands={"source_add", "sources", "source_scan"}))
+@router.message(Command("source_disable"), AdminFilter())
+async def source_disable_handler(
+    message: Message, command: CommandObject, db_engine: AsyncEngine
+) -> None:
+    try:
+        source_id = _parse_source_id(command.args)
+        factory = async_sessionmaker(db_engine, expire_on_commit=False)
+        async with factory() as session:
+            async with session.begin():
+                source = await set_discovery_source_enabled(
+                    session, source_id=source_id, enabled=False
+                )
+    except DiscoveryDomainError as exc:
+        await message.answer(escape(str(exc)))
+        return
+    except SQLAlchemyError:
+        logger.exception("Could not disable discovery source")
+        await message.answer("Feed source could not be disabled.")
+        return
+    await message.answer(f"Feed source #{source.id} is disabled.")
+
+
+@router.message(Command("source_enable"), AdminFilter())
+async def source_enable_handler(
+    message: Message, command: CommandObject, db_engine: AsyncEngine
+) -> None:
+    try:
+        source_id = _parse_source_id(command.args)
+        factory = async_sessionmaker(db_engine, expire_on_commit=False)
+        async with factory() as session:
+            async with session.begin():
+                source = await set_discovery_source_enabled(
+                    session, source_id=source_id, enabled=True
+                )
+    except DiscoveryDomainError as exc:
+        await message.answer(escape(str(exc)))
+        return
+    except SQLAlchemyError:
+        logger.exception("Could not enable discovery source")
+        await message.answer("Feed source could not be enabled.")
+        return
+    await message.answer(f"Feed source #{source.id} is enabled.")
+
+
+@router.message(Command(commands={
+    "source_add", "sources", "source_scan", "source_disable", "source_enable"
+}))
 async def discovery_admin_denied(message: Message) -> None:
     await message.answer("Access denied. Public feed discovery is administrator-only.")
