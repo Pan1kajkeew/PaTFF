@@ -63,7 +63,7 @@ async def test_admin_panel_discloses_only_enabled_infrastructure_scope() -> None
 
     message.answer.assert_awaited_once_with(
         "Admin access confirmed.\n"
-        "V1 infrastructure is active; campaign management is metadata-only "
+        "V2 infrastructure is active; campaign management is metadata-only "
         "and does not send messages.\n"
         "Available catalog commands:\n"
         "/community_add — add public community metadata\n"
@@ -74,6 +74,11 @@ async def test_admin_panel_discloses_only_enabled_infrastructure_scope() -> None
         "/campaigns — list campaign records\n"
         "/campaign_activate — verify permissions and mark a campaign active\n"
         "/campaign_pause and /campaign_archive — revoke active links and stop campaign operations\n"
+        "Public feed discovery commands:\n"
+        "/source_add — register an allowlisted RSS/Atom directory feed\n"
+        "/sources — list registered feeds\n"
+        "/source_scan — import public Telegram links as pending catalog records\n"
+        "/source_enable and /source_disable — control a feed source\n"
         "Invite-link commands:\n"
         "/invite_create — create an expiring join-request link for an active campaign\n"
         "/invite_list — list links for a campaign\n"

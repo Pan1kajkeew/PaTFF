@@ -23,6 +23,7 @@ from app.services.consent import (
     has_active_consent,
     revoke_consent,
 )
+from app.services.interests import delete_user_interests
 
 router = Router(name="consent")
 logger = logging.getLogger(__name__)
@@ -254,6 +255,8 @@ async def consent_revoke_handler(
                     telegram_user_id=user.id,
                     purpose=purpose,
                 )
+                if event is not None and purpose == "interest_segmentation":
+                    await delete_user_interests(session, telegram_user_id=user.id)
     except ConsentDomainError as exc:
         await callback.answer(str(exc), show_alert=True)
         return

@@ -171,6 +171,78 @@ class ConsentEvent(Base):
     )
 
 
+class InterestProfile(Base):
+    """Only interests explicitly declared by a user; never inferred."""
+
+    __tablename__ = "interest_profiles"
+    __table_args__ = (
+        CheckConstraint(
+            "telegram_user_id > 0",
+            name="ck_interest_profiles_positive_user",
+        ),
+        CheckConstraint(
+            "length(interest) BETWEEN 1 AND 64",
+            name="ck_interest_profiles_interest_length",
+        ),
+        CheckConstraint(
+            "length(normalized_interest) BETWEEN 1 AND 64",
+            name="ck_interest_profiles_normalized_length",
+        ),
+        UniqueConstraint(
+            "telegram_user_id",
+            "normalized_interest",
+            name="uq_interest_profiles_user_interest",
+        ),
+        Index("ix_interest_profiles_normalized_interest", "normalized_interest"),
+        Index("ix_interest_profiles_user_id", "telegram_user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    interest: Mapped[str] = mapped_column(String(64), nullable=False)
+    normalized_interest: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class DiscoverySource(Base):
+    """Operator-approved public RSS/Atom source; no arbitrary crawling."""
+
+    __tablename__ = "discovery_sources"
+    __table_args__ = (
+        UniqueConstraint("feed_url", name="uq_discovery_sources_feed_url"),
+        CheckConstraint(
+            "length(label) BETWEEN 1 AND 100",
+            name="ck_discovery_sources_label_length",
+        ),
+        CheckConstraint(
+            "length(host) BETWEEN 1 AND 253",
+            name="ck_discovery_sources_host_length",
+        ),
+        Index("ix_discovery_sources_enabled", "enabled"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    label: Mapped[str] = mapped_column(String(100), nullable=False)
+    feed_url: Mapped[str] = mapped_column(String(512), nullable=False)
+    host: Mapped[str] = mapped_column(String(253), nullable=False)
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="1"
+    )
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    last_imported_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 

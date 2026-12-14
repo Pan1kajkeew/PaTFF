@@ -37,12 +37,22 @@ class Settings(BaseSettings):
     admin_ids: str = ""
     database_url: str = "sqlite+aiosqlite:///./data/audience_manager.db"
     log_level: str = "INFO"
+    discovery_allowed_hosts: str = ""
+    discovery_scan_interval_seconds: int = Field(default=21600, ge=300, le=604800)
 
     @field_validator("admin_ids")
     @classmethod
     def validate_admin_ids(cls, value: str) -> str:
         parse_admin_ids(value)
         return value
+
+    @property
+    def discovery_allowed_host_set(self) -> frozenset[str]:
+        return frozenset(
+            host.strip().lower().rstrip(".")
+            for host in self.discovery_allowed_hosts.split(",")
+            if host.strip()
+        )
 
     @property
     def admin_id_set(self) -> frozenset[int]:

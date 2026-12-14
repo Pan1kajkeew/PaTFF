@@ -5,6 +5,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.types import Chat, Message, Update, User
 
 from app.handlers.admin import router as admin_router
+from app.handlers.discovery import router as discovery_router
 
 
 @pytest.mark.asyncio
@@ -25,6 +26,7 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
     bot = Bot(token="123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi")
     dispatcher = Dispatcher()
     dispatcher.include_router(admin_router)
+    dispatcher.include_router(discovery_router)
 
     def build_update(
         update_id: int,
@@ -121,6 +123,30 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             User(id=456, is_bot=False, first_name="Non-admin"),
             "/invite_revoke 1",
         ),
+        build_update(
+            15,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/source_add Directory | https://directory.example/feed.xml",
+        ),
+        build_update(
+            16,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/sources",
+        ),
+        build_update(
+            17,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/source_scan 1",
+        ),
+        build_update(
+            18,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/source_disable 1",
+        ),
     ]
 
     try:
@@ -133,7 +159,7 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
         (
             123,
             "Admin access confirmed.\n"
-            "V1 infrastructure is active; campaign management is metadata-only "
+            "V2 infrastructure is active; campaign management is metadata-only "
             "and does not send messages.\n"
             "Available catalog commands:\n"
             "/community_add — add public community metadata\n"
@@ -145,6 +171,11 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             "/campaign_activate — verify permissions and mark a campaign active\n"
             "/campaign_pause and /campaign_archive — revoke active links and "
             "stop campaign operations\n"
+            "Public feed discovery commands:\n"
+            "/source_add — register an allowlisted RSS/Atom directory feed\n"
+            "/sources — list registered feeds\n"
+            "/source_scan — import public Telegram links as pending catalog records\n"
+            "/source_enable and /source_disable — control a feed source\n"
             "Invite-link commands:\n"
             "/invite_create — create an expiring join-request link for an active campaign\n"
             "/invite_list — list links for a campaign\n"
@@ -215,5 +246,21 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             456,
             "Access denied. Campaign and invite-link management is available to "
             "configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Public feed discovery is administrator-only.",
+        ),
+        (
+            456,
+            "Access denied. Public feed discovery is administrator-only.",
+        ),
+        (
+            456,
+            "Access denied. Public feed discovery is administrator-only.",
+        ),
+        (
+            456,
+            "Access denied. Public feed discovery is administrator-only.",
         ),
     ]

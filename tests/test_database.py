@@ -32,8 +32,10 @@ async def test_database_initialization_applies_and_reapplies_migrations(tmp_path
             "consent_records",
             "consent_events",
             "audit_logs",
+            "interest_profiles",
+            "discovery_sources",
         }.issubset(set(table_names))
-        assert revision == "0006_campaign_cleanup_states"
+        assert revision == "0008_discovery_sources"
         assert foreign_keys_enabled == 1
 
         async with engine.connect() as connection:
@@ -66,6 +68,8 @@ async def test_database_initialization_applies_and_reapplies_migrations(tmp_path
             "consent_records",
             "consent_events",
             "audit_logs",
+            "interest_profiles",
+            "discovery_sources",
         }.intersection(tables_after_downgrade)
 
         await initialize_database(engine)
@@ -73,7 +77,7 @@ async def test_database_initialization_applies_and_reapplies_migrations(tmp_path
             restored_revision = await connection.scalar(
                 text("SELECT version_num FROM alembic_version")
             )
-        assert restored_revision == "0006_campaign_cleanup_states"
+        assert restored_revision == "0008_discovery_sources"
     finally:
         await engine.dispose()
 
