@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./data/audience_manager.db"
     log_level: str = "INFO"
     discovery_allowed_hosts: str = ""
+    discovery_scan_interval_seconds: int = Field(default=21600, ge=300, le=604800)
 
     @field_validator("admin_ids")
     @classmethod
