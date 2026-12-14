@@ -53,7 +53,7 @@ async def test_campaign_lifecycle_migration_preserves_existing_draft_rows(
         assert row["destination_verified_at"] is None
         assert row["destination_verified_by_telegram_id"] is None
         assert row["updated_at"] == row["created_at"]
-        assert revision == "0006_campaign_cleanup_states"
+        assert revision == "0007_user_declared_interests"
     finally:
         await engine.dispose()
 
@@ -191,7 +191,7 @@ async def test_invite_link_migration_preserves_legacy_rows_and_protects_creator_
                     "WHERE invite_url = 'https://t.me/+owned'"
                 )
             )
-        assert revision == "0006_campaign_cleanup_states"
+        assert revision == "0007_user_declared_interests"
         assert owned_creator == 101
     finally:
         await engine.dispose()

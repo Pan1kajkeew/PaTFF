@@ -104,9 +104,10 @@ async def test_aggregate_counts_only_consented_cohorts_of_at_least_five(engine) 
     factory = async_sessionmaker(engine, expire_on_commit=False)
     for user_id in range(300, 305):
         await grant_interest_consent(factory, user_id)
+        topic = "Dota 2" if user_id < 303 else "dota 2"
         async with factory() as session:
             async with session.begin():
-                await add_interest(session, telegram_user_id=user_id, interest="Dota 2")
+                await add_interest(session, telegram_user_id=user_id, interest=topic)
     for user_id in range(310, 315):
         await grant_interest_consent(factory, user_id)
         async with factory() as session:

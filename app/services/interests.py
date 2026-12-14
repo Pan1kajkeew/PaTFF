@@ -158,10 +158,10 @@ async def get_aggregate_interest_counts(
     )
     count_expr = func.count(func.distinct(InterestProfile.telegram_user_id))
     statement = (
-        select(InterestProfile.interest, count_expr)
+        select(func.min(InterestProfile.interest), count_expr)
         .join(ConsentEvent, ConsentEvent.id == latest_event_id)
         .where(ConsentEvent.event_type == "granted")
-        .group_by(InterestProfile.normalized_interest, InterestProfile.interest)
+        .group_by(InterestProfile.normalized_interest)
         .having(count_expr >= min_segment_size)
         .order_by(count_expr.desc(), InterestProfile.normalized_interest.asc())
         .limit(limit)
