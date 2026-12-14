@@ -4,9 +4,9 @@
 **Repository:** Pan1kajkeew/PaTFF  
 **Branch:** fix/v1-invite-lifecycle-ci-20261214 (follow-up to PR #1)  
 **Pull request:** #1 — V1 core infrastructure (open, Draft)  
-**Latest verified branch HEAD:** 38ef5d20a711dd4fb98838852acb1e20cafe5aaf  
-**Verified CI on that exact HEAD:** push run 49169921844; pull-request run 49169926675  
-**Result:** PASS — Python 3.12 compile, Ruff, and **144 pytest tests** passed in both runs. The Telegram smoke job was skipped; incoming updates and sustained polling are not verified.
+**Follow-up branch:** fix/v1-invite-lifecycle-ci-20261214  
+**Latest full CI validation:** run 49184870683 on commit ea9004a31233f309ff1dfab01bdbbce62b30a90d  
+**Result:** PASS — Python 3.12 compile, Ruff, and **160 pytest tests** passed. Read-only Telegram smoke test also passed: Bot API accepted the configured token and one positive numeric administrator ID was validated. This smoke test does not verify incoming updates, command routing or sustained polling.
 
 The consent ledger contract remains documented in docs/CONSENT_LEDGER.md. README and architecture documentation now describe the campaign lifecycle separately from the still-disabled delivery path.
 
@@ -106,7 +106,7 @@ No campaign send path, user-level audience selection, delivery outcome store, or
 
 ## Privacy and production boundaries
 
-No live Telegram /admin, /community_* or /consent incoming-update test has been completed. The separate earlier Telegram getMe smoke run 49146830993 confirmed token acceptance and numeric administrator configuration only; it did not test message routing or continuous polling. The current CI smoke job was skipped on the verified implementation commit because it did not carry the [telegram-smoke] marker.
+No live Telegram /admin, /community_*, /consent or /invite_* incoming-update test has been completed. Telegram smoke run 49184870683 confirmed token acceptance and numeric administrator configuration only; it did not test message routing or continuous polling.
 
 The consent mechanism is implemented, but the campaign send path is not. Therefore:
 - no campaign delivery is enabled by this stage;
@@ -125,14 +125,15 @@ The consent mechanism is implemented, but the campaign send path is not. Therefo
 - [x] Legacy consent migration with preflight and preservation
 - [x] User consent UI with separate grant and withdrawal
 - [x] Private-chat restriction for consent controls
-- [x] 144 tests, Ruff and compile verification on exact verified HEAD 38ef5d20a711dd4fb98838852acb1e20cafe5aaf (push and PR CI)
+- [x] 160 tests, Ruff and compile verification on commit ea9004a31233f309ff1dfab01bdbbce62b30a90d (CI run 49184870683)
 - [x] Exact-HEAD CI verification of latest documentation commit
-- [ ] Live Telegram command/update test
+- [x] Read-only Telegram getMe smoke test and administrator-ID validation (run 49184870683)
+- [ ] Live Telegram command/update and sustained-polling test
 - [ ] Automated public-source discovery adapters with source-specific rate and terms controls
 - [ ] User-declared interest collection and preference editing
 - [x] Campaign lifecycle and transition rules, with destination permission checks
 - [ ] Mandatory consent gate on every individual delivery/processing path
-- [x] Invite-link lifecycle for operator-administered destinations only (automated service tests added; CI verification pending)
+- [x] Invite-link lifecycle for operator-administered destinations only (service, migration and campaign-stop retry tests; 160-test CI pass)
 - [ ] Attribution limited to Telegram-observable join/request events
 - [ ] Aggregate analytics, retention automation, backup/restore and production monitoring
 - [ ] Final operator identity, privacy notice and retention/contact details before campaign launch
