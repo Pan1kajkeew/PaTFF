@@ -13,7 +13,7 @@ from app.handlers.admin import (
     campaign_list_handler,
     campaign_pause_handler,
 )
-from app.models import AuditLog, Campaign
+from app.models import AuditLog, Campaign, InviteLink
 
 
 @pytest.fixture
@@ -282,10 +282,20 @@ async def test_admin_pause_and_archive_campaign_write_state_and_audit(campaign_e
             session.add(campaign)
             await session.flush()
             campaign_id = campaign.id
+            session.add(
+                InviteLink(
+                    campaign_id=campaign_id,
+                    invite_url="https://t.me/+campaign-stop",
+                    name="Campaign stop",
+                    creates_join_request=True,
+                    created_by_telegram_id=101,
+                )
+            )
 
     message = make_message()
     bot = make_bot()
     await campaign_pause_handler(message, make_command(str(campaign_id)), bot, campaign_engine)
+    bot.revoke_chat_invite_link.assert_awaited_once()
     assert "is paused" in message.answer.await_args.args[0]
 
     await campaign_archive_handler(message, make_command(str(campaign_id)), bot, campaign_engine)
@@ -304,6 +314,12 @@ async def test_admin_pause_and_archive_campaign_write_state_and_audit(campaign_e
         )
     assert campaign is not None
     assert campaign.status == "archived"
+    async with factory() as session:
+        link = await session.scalar(
+            select(InviteLink).where(InviteLink.campaign_id == campaign_id)
+        )
+    assert link is not None
+    assert link.revoked_at is not None
     assert [event.action for event in audit_events] == [
         "campaign.status.active.pausing",
         "campaign.status.pausing.paused",
