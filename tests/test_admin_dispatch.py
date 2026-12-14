@@ -103,6 +103,24 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             User(id=456, is_bot=False, first_name="Non-admin"),
             "/campaign_archive 1",
         ),
+        build_update(
+            12,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/invite_create 1 | Unauthorized | 24",
+        ),
+        build_update(
+            13,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/invite_list 1",
+        ),
+        build_update(
+            14,
+            456,
+            User(id=456, is_bot=False, first_name="Non-admin"),
+            "/invite_revoke 1",
+        ),
     ]
 
     try:
@@ -156,6 +174,21 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
         (
             456,
             "Access denied. Community catalog commands are available to "
+            "configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign and invite-link management is available to "
+            "configured administrators only.",
+        ),
+        (
+            456,
+            "Access denied. Campaign and invite-link management is available to "
             "configured administrators only.",
         ),
         (
