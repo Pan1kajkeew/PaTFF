@@ -125,8 +125,13 @@ async def test_admin_command_dispatch_enforces_numeric_user_allowlist(
             "/campaign_create — create a draft for an operator-administered group/channel\n"
             "/campaigns — list campaign records\n"
             "/campaign_activate — verify permissions and mark a campaign active\n"
-            "/campaign_pause and /campaign_archive — stop further campaign operations\n"
-            "Activation does not send messages or create invite links.\n"
+            "/campaign_pause and /campaign_archive — revoke active links and stop campaign operations\n"
+            "Invite-link commands:\n"
+            "/invite_create — create an expiring join-request link for an active campaign\n"
+            "/invite_list — list links for a campaign\n"
+            "/invite_revoke — revoke one link\n"
+            "Links are created only for destinations you administer. "
+            "The bot does not send them to users.\n"
             "No member lists or unsolicited messaging are collected or sent.",
         ),
         (
