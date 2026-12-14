@@ -38,6 +38,11 @@ def make_command(args: str | None):
 
 
 def make_bot(*members):
+    if not members:
+        members = (
+            SimpleNamespace(status="administrator"),
+            SimpleNamespace(status="administrator", can_invite_users=True),
+        )
     return SimpleNamespace(
         id=500,
         get_chat=AsyncMock(return_value=SimpleNamespace(type="supergroup")),
