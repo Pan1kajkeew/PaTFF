@@ -252,11 +252,15 @@ async def create_campaign_invite_link(
         return invite_link
     except Exception as exc:
         try:
-            await bot.revoke_chat_invite_link(
+            compensation = await bot.revoke_chat_invite_link(
                 chat_id=target_chat_id,
                 invite_link=invite_url,
             )
-        except TelegramAPIError:
+            if not getattr(compensation, "is_revoked", False):
+                raise InviteLinkDomainError(
+                    "Telegram did not confirm compensation revocation."
+                )
+        except (TelegramAPIError, InviteLinkDomainError):
             logger.exception(
                 "Failed to compensate for an invite link that could not be persisted"
             )
