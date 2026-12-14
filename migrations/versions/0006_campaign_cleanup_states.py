@@ -23,6 +23,18 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
+    owned_links = bind.execute(
+        sa.text(
+            "SELECT COUNT(*) FROM invite_links "
+            "WHERE created_by_telegram_id IS NOT NULL"
+        )
+    ).scalar_one()
+    if owned_links:
+        raise RuntimeError(
+            "Cannot downgrade campaign cleanup states while owned invite links exist; "
+            "preserve creator attribution and use a forward migration."
+        )
+
     unfinished = bind.execute(
         sa.text(
             "SELECT COUNT(*) FROM campaigns "
