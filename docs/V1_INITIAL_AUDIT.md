@@ -5,8 +5,8 @@
 **Branch:** fix/v1-invite-lifecycle-ci-20261214 (follow-up to PR #1)  
 **Pull request:** #1 — V1 core infrastructure (open, Draft)  
 **Follow-up branch:** fix/v1-invite-lifecycle-ci-20261214  
-**Latest full CI validation:** run 49184870683 on commit ea9004a31233f309ff1dfab01bdbbce62b30a90d  
-**Result:** PASS — Python 3.12 compile, Ruff, and **160 pytest tests** passed. Read-only Telegram smoke test also passed: Bot API accepted the configured token and one positive numeric administrator ID was validated. This smoke test does not verify incoming updates, command routing or sustained polling.
+**Latest full CI validation:** run 49185008248 on commit 637d1ac73b0ebc3dd7f4b01c4bed3ab2abb4f846  
+**Result:** PASS — Python 3.12 compile, Ruff, and **160 pytest tests** passed. Read-only Telegram smoke run 49184870683 also passed on the same application-code state: Bot API accepted the configured token and one positive numeric administrator ID was validated. This smoke test does not verify incoming updates, command routing or sustained polling.
 
 The consent ledger contract remains documented in docs/CONSENT_LEDGER.md. README and architecture documentation now describe the campaign lifecycle separately from the still-disabled delivery path.
 
@@ -125,7 +125,7 @@ The consent mechanism is implemented, but the campaign send path is not. Therefo
 - [x] Legacy consent migration with preflight and preservation
 - [x] User consent UI with separate grant and withdrawal
 - [x] Private-chat restriction for consent controls
-- [x] 160 tests, Ruff and compile verification on commit ea9004a31233f309ff1dfab01bdbbce62b30a90d (CI run 49184870683)
+- [x] 160 tests, Ruff and compile verification on commit 637d1ac73b0ebc3dd7f4b01c4bed3ab2abb4f846 (CI run 49185008248)
 - [x] Exact-HEAD CI verification of latest documentation commit
 - [x] Read-only Telegram getMe smoke test and administrator-ID validation (run 49184870683)
 - [ ] Live Telegram command/update and sustained-polling test
