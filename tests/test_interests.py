@@ -61,7 +61,9 @@ async def test_user_can_add_list_and_remove_only_declared_topics(engine) -> None
             await add_interest(session, telegram_user_id=201, interest="  Python   development ")
             items = await list_user_interests(session, telegram_user_id=201)
             assert [item.interest for item in items] == ["Python development"]
-            removed = await remove_interest(session, telegram_user_id=201, interest="PYTHON DEVELOPMENT")
+            removed = await remove_interest(
+                session, telegram_user_id=201, interest="PYTHON DEVELOPMENT"
+            )
             assert removed is True
             assert await list_user_interests(session, telegram_user_id=201) == []
 

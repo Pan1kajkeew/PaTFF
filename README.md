@@ -17,6 +17,14 @@ Telegram Audience Manager is a consent-first toolkit for discovering public Tele
 
 The repository contains the aiogram bot, numeric-ID administrator authorization, async SQLAlchemy/Alembic database bootstrap, and a public-community catalog service with canonical URL validation, source provenance, verification states, pagination and filters. Administrators can use /community_add, /community_list and /community_verify; catalog creation and verification decisions are audited transactionally. The catalog is metadata-only: it does not collect member lists or grant permission to message community users. Automated public-source discovery and actual campaign delivery remain under development. Users can manage only their own explicitly declared topic interests in private chat after granting the separate interest_segmentation consent; administrators can view aggregate topic counts only when at least five consenting users share a topic. Admin campaign lifecycle management is implemented: campaigns can be created as drafts, listed, activated after checking Telegram destination permissions, paused and archived. Campaign activation changes metadata only; it never sends messages or automatically creates invite links. Administrators can separately create expiring join-request links for active campaigns, list them and revoke them. Pausing or archiving a campaign first blocks new links and revokes existing usable links. The user-controlled /consent flow records separate campaign_updates and interest_segmentation choices in an append-only event ledger; viewing /start, /consent or a notice never grants consent.
 
+User interest commands (private chat, after explicitly granting `interest_segmentation` in `/consent`):
+
+- `/interest_add TOPIC` — add one declared topic (maximum 10).
+- `/interests` — list your own topics.
+- `/interest_remove TOPIC` — remove one of your topics.
+
+Administrators can use `/segment_counts` for aggregate-only topic counts. Topics are suppressed unless at least five currently consenting users share them. No user IDs or individual profiles are returned.
+
 Administrator command examples:
 
 - /community_add channel | https://t.me/examplechannel | Example Channel | technology | ru | Public description

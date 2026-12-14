@@ -14,7 +14,6 @@ from aiogram.types import (
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from app.services.interests import delete_user_interests
 from app.services.consent import (
     CONSENT_NOTICE_TEXT,
     CONSENT_NOTICE_VERSIONS,
@@ -24,6 +23,7 @@ from app.services.consent import (
     has_active_consent,
     revoke_consent,
 )
+from app.services.interests import delete_user_interests
 
 router = Router(name="consent")
 logger = logging.getLogger(__name__)

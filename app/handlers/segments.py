@@ -1,5 +1,7 @@
 """Administrator-only, privacy-thresholded aggregate topic reporting."""
+
 import logging
+from html import escape
 
 from aiogram import Router
 from aiogram.filters import Command
@@ -25,11 +27,16 @@ async def segment_counts_handler(message: Message, db_engine: AsyncEngine) -> No
         await message.answer("Aggregate report is temporarily unavailable.")
         return
     if not counts:
-        await message.answer("No topic segment currently meets the minimum cohort size of five consenting users.")
+        await message.answer(
+            "No topic segment currently meets the minimum cohort size of "
+            "five consenting users."
+        )
         return
-    lines = ["<b>Declared interest segments</b>",
-             "Only topics shared by at least five currently consenting users are shown."]
-    lines.extend(f"• {topic}: {count}" for topic, count in counts)
+    lines = [
+        "<b>Declared interest segments</b>",
+        "Only topics shared by at least five currently consenting users are shown.",
+    ]
+    lines.extend(f"• {escape(topic)}: {count}" for topic, count in counts)
     await message.answer("\n".join(lines))
 
 
